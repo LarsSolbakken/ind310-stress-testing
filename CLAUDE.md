@@ -15,7 +15,8 @@ with the Kupiec test, and do CVaR portfolio optimization.
   assets in `YF_TICKERS`). `src/data.py:load_data()` returns (train, test) simple returns. Cache
   `data/yf_close.csv` has one column per ticker (`data/yf_prices.csv` is the old ^GSPC cache).
 - Strict split: train 2004–2018, test 2019–2024. Never fit anything on test data.
-- 2025 onwards is the final holdout: never download or use it (`check_no_holdout` in `src/data.py`).
+- 2025 onwards is the final holdout: never download or use it (`check_no_holdout` in `src/data.py`),
+  except for the one final holdout run after the test run (RESULTS.md, amendment 1; needs the user's go-ahead).
 
 ## Experiment rules (to avoid overfitting the test period)
 - All development happens on the validation period 2016–2018, with training on data up to and
@@ -35,7 +36,8 @@ with the Kupiec test, and do CVaR portfolio optimization.
 - Log every experiment in RESULTS.md (date, what, key settings, commit, output files, main
   numbers), including failures. Commit the code before running, so the entry can cite the commit.
 - The phase 2 plan (variants, fixed blend weight w = 0.5, how the main model is chosen) is
-  pre-registered in RESULTS.md; follow it.
+  pre-registered in RESULTS.md, with amendment 1 (main model chosen on the test period, then one
+  holdout run); follow it.
 
 ## Layout
 - `src/` reusable code; `notebooks/` experiments; `results/` figures/tables; RESULTS.md experiment log.

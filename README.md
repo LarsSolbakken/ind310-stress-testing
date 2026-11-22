@@ -14,7 +14,8 @@ and portfolio optimization.
 ## Data
 - Daily prices 2004–2024 from Yahoo Finance via `yfinance`.
 - Train: 2004–2018 (development: fit on 2004–2015, validate on 2016–2018). Test: 2019–2024.
-- **Final holdout: 2025 onwards is never downloaded or used** (`src/data.py` stops if it finds any).
+- **Final holdout: 2025 onwards is not downloaded or used** (`src/data.py` stops if it finds any),
+  until one final run after the test run (RESULTS.md, phase 2 amendment 1).
 - Assets: S&P 500 total return index (`^SP500TR`, with dividends) and bond ETF (`AGG`, adjusted
   close, with coupons), USD. Experiments E1-E5 used `^GSPC` (without dividends). The VIX (`^VIX`) is
   loaded as a level for use as a condition. Add assets in `YF_TICKERS` in `src/data.py`.

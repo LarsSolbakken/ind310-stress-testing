@@ -58,6 +58,8 @@ MODEL_SETS = {
     "longvol": lambda: [vae("VAE-monthly"), vae("VAE-longvol")],
     "vix-longvol": lambda: [vae("VAE-monthly"), vae("VAE-VIX-longvol")],
     "blend-vix-longvol": lambda: [HistoricalSimulation(window=500), vae("VAE-VIX-longvol"), blend("VAE-VIX-longvol")],
+    "blend-vix": lambda: [HistoricalSimulation(window=500), vae("VAE-VIX"), blend("VAE-VIX")],
+    "vol120": lambda: [vae("VAE-monthly"), vae("VAE-vol120")],
 }
 
 

@@ -7,8 +7,9 @@ E6 gives the baselines and VAE-monthly; each later experiment adds its new varia
 several experiments (e.g. VAE-monthly) must be identical to E6, which is checked. An experiment
 without a backtest folder (its VAE failed the realism check, or it was not run) is listed as such.
 
-Main-model rule (pre-registered in RESULTS.md): among VAE-monthly and the new variants, the lowest sum
-of Kupiec LR + Christoffersen LR over the 3 portfolios x 2 levels. It only names one main model.
+The score column is Kupiec LR + Christoffersen LR summed over the 3 portfolios x 2 levels. E12 used it
+to pick a main model on validation; amendment 1 in RESULTS.md moved that choice to the test period,
+so --pick-main is off by default.
 """
 import argparse
 
@@ -24,6 +25,8 @@ SOURCES = {  # experiment folder -> models it contributes (None = all)
     "E9_val_longvol": ["VAE-longvol"],
     "E10_val_vix_longvol": ["VAE-VIX-longvol"],
     "E11_val_blend_vix_longvol": ["HS+VAE-VIX-longvol"],
+    "E13_val_blend_vix": ["HS+VAE-VIX"],
+    "E14_val_vol120": ["VAE-vol120"],
 }
 BASELINES = ["Historical sim.", "Normal", "GARCH-normal", "GARCH-t"]
 
@@ -54,7 +57,9 @@ def mark(row):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--experiment", required=True, help="name of the new results folder, e.g. E12_val_summary")
-    out = experiment_dir(parser.parse_args().experiment)
+    parser.add_argument("--pick-main", action="store_true", help="apply the E12 main-model rule on validation")
+    args = parser.parse_args()
+    out = experiment_dir(args.experiment)
 
     reference, rows, status, missing = load("E6_val_reference"), [], {}, []
     key = ["Portfolio", "Level", "Model"]
@@ -96,12 +101,14 @@ def main():
     out.mkdir(parents=True)
     full.to_csv(out / "validation_table.csv", index=False)
     wide.to_csv(out / "validation_overview.csv")
-    pd.Series({"experiment": main_model[0], "model": main_model[1],
-               "score": candidates.loc[main_model, "Kupiec + Christoffersen LR (sum of 6)"]}).to_csv(
-        out / "main_model.csv", header=False)
+    if args.pick_main:
+        pd.Series({"experiment": main_model[0], "model": main_model[1],
+                   "score": candidates.loc[main_model, "Kupiec + Christoffersen LR (sum of 6)"]}).to_csv(
+            out / "main_model.csv", header=False)
     with pd.option_context("display.width", 250, "display.max_columns", 20):
         print(wide.to_string())
-    print(f"\nMain model by the pre-registered rule: {main_model[1]} ({main_model[0]})")
+    if args.pick_main:
+        print(f"\nMain model by the E12 rule: {main_model[1]} ({main_model[0]})")
     print(f"Saved in {out}")
 
 

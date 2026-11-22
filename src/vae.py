@@ -11,7 +11,7 @@ Phase 1 VAE variants (backtested on 2019-2024 in E4-E5):
   RollingVAEVaR(refit_every=252) "VAE-yearly"   the same, every 252 trading days
 Phase 2 variants (VARIANTS below) all retrain monthly and change one thing in the condition:
   "VAE-VIX" adds log VIX at the last close, "VAE-longvol" adds volatility over 120 and 250 days,
-  "VAE-VIX-longvol" adds both. The defaults give exactly the phase 1 model.
+  "VAE-VIX-longvol" adds both, "VAE-vol120" adds only 120 days. The defaults give exactly the phase 1 model.
 
 Inside the model all returns are standardized: (r - training mean) / training std, per asset.
   condition c : summary of the last WINDOW days (see condition_features)
@@ -64,6 +64,7 @@ VARIANTS = {  # phase 2: what each VAE variant changes (all retrain monthly with
     "VAE-VIX": dict(use_vix=True),
     "VAE-longvol": dict(vol_horizons=LONG_VOL_HORIZONS),
     "VAE-VIX-longvol": dict(vol_horizons=LONG_VOL_HORIZONS, use_vix=True),
+    "VAE-vol120": dict(vol_horizons=(5, 20, 60, 120)),  # amendment 1: 120 days only (250 reinforced itself)
 }
 
 

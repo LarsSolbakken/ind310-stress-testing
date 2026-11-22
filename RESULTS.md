@@ -26,7 +26,9 @@ clustering); ✓ = pass, ✗ = reject at the 5% level.
 | E9 | 2026-11-22 | VAE-longvol | train 2004-2015 | `c253c53` | **failed realism (5/6: one path exploded to 57.7%)**; not backtested; E10-E11 not run |
 | E10 | - | VAE-VIX-longvol | - | - | not run (VAE-longvol failed realism) |
 | E11 | - | HS+VAE-VIX-longvol | - | - | not run (needs VAE-VIX-longvol) |
-| E12 | 2026-11-22 | Combined validation table, main model | validation results only | `521b781` | main model: VAE-monthly (31.3) |
+| E12 | 2026-11-22 | Combined validation table, main model | validation results only | `521b781` | main model: VAE-monthly (31.3); choice replaced by amendment 1 |
+| E13 | 2026-11-22 | HS+VAE-VIX (w = 0.5) | validation 2016-2018 | see entry | planned (amendment 1) |
+| E14 | 2026-11-22 | VAE-vol120 | train 2004-2015, validation 2016-2018 | see entry | planned (amendment 1), one attempt |
 
 ---
 
@@ -76,6 +78,36 @@ realism check trains on 2004-2015 and compares with real 2004-2015 returns (6 cr
   blind; 2025-2026 remains the untouched holdout. (4) The 77 epochs were chosen on 2016-2018 in E2;
   this applies to all variants alike. (5) VAE-longvol needs 250 days of history, so its training
   starts 190 days later than the other variants'.
+
+### Amendment 1 (2026-11-22, after E12, before any phase 2 test run)
+Decided by the user after seeing the validation results (E6-E12) and before anything was run on
+2019-2024 or on the holdout:
+
+1. **Main model chosen on the test period, not on validation.** Validation has almost no extreme
+   days, so the E12 choice (VAE-monthly) is replaced. The main model is chosen on the test period
+   2019-2024 with the same rule: the lowest Kupiec LR + Christoffersen LR, summed over the 3
+   portfolios x 2 levels, among the VAE variants and blends that passed the realism check (blends
+   count when their VAE passed). Nothing is adjusted after the test run, and all variants are
+   reported. The test period is thereby used for selection, so it is no longer an unbiased
+   estimate for the chosen model.
+2. **Final test on the holdout.** After the test run, the main model, VAE-monthly and the four
+   baselines are run once on the holdout period, 2025-01-01 up to the latest available day, as the
+   final test. Until then the holdout stays untouched (`check_no_holdout`). Expect few violations
+   there (about 470 days, so about 4.7 at 99%), so the holdout test has low power.
+3. **HS+VAE-VIX (w = 0.5) replaces the "everything" variant.** The planned HS+VAE-VIX-longvol (E11)
+   cannot be built because VAE-longvol failed the realism check. HS+VAE-VIX is added instead,
+   before the test run, and validated the same way (E13). It contains no new VAE (VAE-VIX passed
+   in E8), so it needs no new realism check.
+4. **One new variant, VAE-vol120 (E14):** log volatility over 120 days added to 5/20/60 (13
+   features, 120 days of history; VAE-longvol stays failed). Reason: 250-day volatility changes so
+   slowly that in the free-running simulation a volatile stretch keeps the input high, which keeps
+   the volatility high, so it reinforces itself; 120 days adapts faster. Written before the run.
+   One attempt: realism check, then validation backtest if it passes, no adjustment afterwards, and
+   reported whatever the result.
+5. **Test run (once, after the user's go-ahead):** the four baselines and every VAE variant and
+   blend that passed the realism check (VAE-monthly, VAE-VIX, HS+VAE-monthly, HS+VAE-VIX, and
+   VAE-vol120 if it passes); w = 0.25 and 0.75 for each blend as a sensitivity analysis only (the
+   main blend variants stay at w = 0.5).
 
 ---
 
@@ -393,3 +425,5 @@ realism check trains on 2004-2015 and compares with real 2004-2015 returns (6 cr
   HS+VAE-monthly with w = 0.25 and w = 0.75 as a sensitivity analysis only. VAE-longvol, E10 and
   E11 are not tested. Whether to add an HS+VAE-VIX blend (not pre-registered; would first need its
   own validation entry) is open. **Status: the test run waits for the user's go-ahead.**
+- **Replaced by amendment 1 (before any test run):** the main model is chosen on the test period
+  instead; HS+VAE-VIX and VAE-vol120 were added (E13, E14); the updated list is in amendment 1.

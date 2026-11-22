@@ -72,6 +72,8 @@ Violations are tested with Kupiec (right number) and Christoffersen (no clusteri
 ```bash
 python -m src.run_backtests --experiment <name>/backtest --period validation --models vix --portfolio all
 python -m src.collect_results --experiment <name>   # all phase 2 validation results in one table
+python -m src.run_backtests --experiment E16_test/backtest --period test --models test --portfolio all  # the one test run
+python -m src.pick_main --source E16_test/backtest --experiment E16_test/main_model   # main model + test table
 ```
 Outputs in `results/<name>/`: `var_backtest_<portfolio>.csv` (table), `var_forecasts_<portfolio>.csv`
 (daily VaR/ES), `var_backtest_<portfolio>_<99|95>.png` (plots), `vae_fits.csv` (when each rolling

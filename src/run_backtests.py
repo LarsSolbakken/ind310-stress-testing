@@ -60,6 +60,16 @@ MODEL_SETS = {
     "blend-vix-longvol": lambda: [HistoricalSimulation(window=500), vae("VAE-VIX-longvol"), blend("VAE-VIX-longvol")],
     "blend-vix": lambda: [HistoricalSimulation(window=500), vae("VAE-VIX"), blend("VAE-VIX")],
     "vol120": lambda: [vae("VAE-monthly"), vae("VAE-vol120")],
+    # The one test run (RESULTS.md, amendments 1 and 2). VAE-frozen and VAE-yearly (phase 1 designs on
+    # the new data) and the w = 0.25 / 0.75 blends are comparisons, not main-model candidates.
+    "test": lambda: [
+        *baselines(),
+        vae("VAE-monthly"), vae("VAE-VIX"), vae("VAE-vol120"),
+        blend("VAE-monthly"), blend("VAE-VIX"),
+        *[blend(name, w) for name in ("VAE-monthly", "VAE-VIX") for w in (0.25, 0.75)],
+        RollingVAEVaR(refit_every=10**9, name="VAE-frozen"),  # trained once, on data up to the day before the first forecast
+        RollingVAEVaR(refit_every=252, name="VAE-yearly"),
+    ],
 }
 
 

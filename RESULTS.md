@@ -30,6 +30,7 @@ clustering); ✓ = pass, ✗ = reject at the 5% level.
 | E13 | 2026-11-22 | HS+VAE-VIX (w = 0.5) | validation 2016-2018 | `6b260f5` | score 38.2; goes to the test run |
 | E14 | 2026-11-22 | VAE-vol120 | train 2004-2015, validation 2016-2018 | `6b260f5` | realism 6/6; score 41.2 (worst VAE on validation); goes to the test run |
 | E15 | 2026-11-22 | Combined validation table (E6-E14) | validation results only | `6b260f5` | no main model picked (amendment 1) |
+| E16 | 2026-11-22 | Test run: all candidates, comparisons and baselines; main model | test 2019-2024 | see entry | planned (amendments 1-2) |
 
 ---
 
@@ -109,6 +110,20 @@ Decided by the user after seeing the validation results (E6-E12) and before anyt
    blend that passed the realism check (VAE-monthly, VAE-VIX, HS+VAE-monthly, HS+VAE-VIX, and
    VAE-vol120 if it passes); w = 0.25 and 0.75 for each blend as a sensitivity analysis only (the
    main blend variants stay at w = 0.5).
+
+### Amendment 2 (2026-11-22, after E15, before the test run)
+Decided by the user before the test run:
+
+1. **VAE-frozen and VAE-yearly are also run on the new data** (`^SP500TR`), so every number in the
+   report uses the same data. Same designs as phase 1: VAE-frozen is trained once on all data up
+   to 2018-12-31 (77 epochs, seed 42; the old `^GSPC` checkpoint is not used, and this training is
+   identical to the first VAE-monthly training) and never updated; VAE-yearly retrains every 252
+   trading days. They are comparisons, not main-model candidates.
+2. **The w = 0.25 and 0.75 blends are not main-model candidates** (sensitivity analysis only).
+3. **Main-model candidates** are therefore exactly VAE-monthly, VAE-VIX, VAE-vol120,
+   HS+VAE-monthly and HS+VAE-VIX (`CANDIDATES` in `src/pick_main.py`, committed before the run).
+4. The test run is E16 (`--models test`, one run, all 15 models and 3 portfolios); the holdout is
+   not run yet.
 
 ---
 

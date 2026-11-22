@@ -37,13 +37,13 @@ def load(experiment):
 
 
 def realism(experiment):
-    path = RESULTS_DIR / experiment / "realism" / "realism_criteria.csv"
     if experiment == "E6_val_reference":
         return "6/6"  # E6 predates realism_criteria.csv; see RESULTS.md
-    if not path.exists():
-        return "none (no new VAE)" if experiment in ("E7_val_blend", "E11_val_blend_vix_longvol") else "not run"
-    passed = pd.read_csv(path)["passed"]
-    return f"{passed.sum()}/{len(passed)}"
+    path = RESULTS_DIR / experiment / "realism" / "realism_criteria.csv"
+    if path.exists():
+        passed = pd.read_csv(path)["passed"]
+        return f"{passed.sum()}/{len(passed)}" + ("" if passed.all() else ", failed: not backtested")
+    return "none (no new VAE)" if (RESULTS_DIR / experiment / "backtest").exists() else "not run"
 
 
 def mark(row):
@@ -56,13 +56,14 @@ def main():
     parser.add_argument("--experiment", required=True, help="name of the new results folder, e.g. E12_val_summary")
     out = experiment_dir(parser.parse_args().experiment)
 
-    reference, rows, status = load("E6_val_reference"), [], {}
+    reference, rows, status, missing = load("E6_val_reference"), [], {}, []
     key = ["Portfolio", "Level", "Model"]
     for experiment, models in SOURCES.items():
         table = load(experiment)
         status[experiment] = realism(experiment)
         if table is None:
             print(f"{experiment}: no backtest (realism: {status[experiment]})")
+            missing.append((experiment.split("_")[0], models[0]))
             continue
         shared = table.merge(reference, on=key, suffixes=("", "_E6"))  # rows also in E6 must match it exactly
         for col in ["Violations", "Avg VaR", "Avg ES", "Kupiec LR", "Christoffersen LR"]:
@@ -87,6 +88,9 @@ def main():
 
     candidates = wide.drop(index=[m for m in wide.index if m[1] in BASELINES])
     main_model = candidates["Kupiec + Christoffersen LR (sum of 6)"].idxmin()
+    for experiment, model in missing:  # variants without a backtest stay in the table, marked as such
+        wide.loc[(experiment, model), :] = "-"
+        wide.loc[(experiment, model), "Realism"] = next(r for e, r in status.items() if e.startswith(experiment + "_"))
 
     out.mkdir(parents=True)
     full.to_csv(out / "validation_table.csv", index=False)

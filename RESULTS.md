@@ -272,6 +272,16 @@ realism check trains on 2004-2015 and compares with real 2004-2015 returns (6 cr
 - **Violations per year, 50/50, 2016/2017/2018:** 99%: VAE-monthly 2/2/8, GARCH-t 3/2/6,
   historical sim. 3/0/9; 95%: VAE-monthly 12/7/25, GARCH-t 10/6/20, historical sim. 10/1/35.
   Most violations are in February and October-December 2018.
+- **Why historical sim. and VAE-monthly have the same 99% counts (7, 12, 13; checked, not a bug):**
+  their daily VaR series never coincide (correlation 0.13-0.23; 50/50 average 1.12% vs 0.92%) and
+  the realised returns are identical, as they should be. They share 5 of 7 (20/80), 9 of 12 (50/50)
+  and 9 of 13 (80/20) violation days, mostly the large 2018 losses that beat both models. The
+  rest swap: historical sim. (500-day window, reacts slowly) misses 2016-01-07, 2016-01-13,
+  2018-02-05, 2018-04-02 and 2018-12-24; VAE-monthly (follows recent volatility, so a low VaR in
+  calm 2017) misses 2016-11-09, 2017-05-17, 2017-06-27, 2017-08-10, 2017-08-17 and 2018-01-30.
+  The swaps happen to balance; the three portfolios are not independent coincidences, since they
+  hold the same two assets and share most of these days. At 95% the counts differ (50/50: 46 vs 44;
+  80/20: 45 vs 43; 20/80: 48 and 48 with 41 shared days).
 - **Retraining and clipping:** 38 retrainings (first on data up to 2015-12-31, checksum equal to
   the realism model, `a53f7c4774eb`; last on data up to 2018-12-10). 58 of 754 forecasts had
   clipped inputs, mostly because 2017 was calmer than anything in 2004-2015 (S&P 60-day and 20-day

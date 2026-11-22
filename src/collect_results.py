@@ -88,6 +88,7 @@ def main():
 
     candidates = wide.drop(index=[m for m in wide.index if m[1] in BASELINES])
     main_model = candidates["Kupiec + Christoffersen LR (sum of 6)"].idxmin()
+    wide = wide.astype(object)  # so rows without a backtest can hold "-"
     for experiment, model in missing:  # variants without a backtest stay in the table, marked as such
         wide.loc[(experiment, model), :] = "-"
         wide.loc[(experiment, model), "Realism"] = next(r for e, r in status.items() if e.startswith(experiment + "_"))

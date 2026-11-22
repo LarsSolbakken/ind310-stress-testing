@@ -21,6 +21,9 @@ clustering); ✓ = pass, ✗ = reject at the 5% level.
 | E4 | 2026-10-25 | VAE-frozen backtest | test 2019-2024 | `a1e95e3` | behaves like GARCH-t; fails Kupiec at 99% |
 | E5 | 2026-10-25 | VAE-monthly and VAE-yearly | test 2019-2024 | `8fd5478` | retraining helps a little; no VAE variant passes Kupiec |
 | E6 | 2026-11-22 | Phase 2 reference: ^SP500TR, baselines and VAE-monthly | train 2004-2015, validation 2016-2018 | `521f23d` | VAE passes realism 6/6; on validation GARCH-t is best, VAE-monthly second |
+| E7 | 2026-11-22 | HS+VAE-monthly (w = 0.5) | validation 2016-2018 | `c253c53` | fewer 99% violations; 95% still clusters; score 36.2 vs 31.3 |
+| E8 | 2026-11-22 | VAE-VIX | train 2004-2015, validation 2016-2018 | `c253c53` | realism 6/6; score 34.8 vs 31.3 |
+| E9 | 2026-11-22 | VAE-longvol | train 2004-2015 | `c253c53` | **failed realism (5/6: one path exploded to 57.7%)**; not backtested; E10-E11 not run |
 
 ---
 
@@ -279,3 +282,66 @@ realism check trains on 2004-2015 and compares with real 2004-2015 returns (6 cr
   sum (24.2), VAE-monthly is second (31.3). Validation is calm (only 7 S&P days beyond 3%), so
   these differences are small and uncertain. This is the reference for E7-E11. Run time: realism
   27 s, backtest 1 min.
+
+## E7 · HS+VAE-monthly (blend, w = 0.5) on validation · 2026-11-22
+- **What:** VaR and ES = 0.5 x historical simulation + 0.5 x VAE-monthly, with the pre-registered
+  fixed weight (not chosen on data). No new VAE, so no realism check. Run as a fresh backtest
+  (`--models blend`) instead of reusing the E6 forecasts, so it goes through the same code as the
+  test run; the historical sim. and VAE-monthly rows were checked identical to E6 (daily forecasts,
+  all portfolios), and the blend equals 0.5 x HS + 0.5 x VAE exactly.
+- **Commit:** `c253c53`. **Outputs:** `results/E7_val_blend/backtest/` (same files as E6).
+- **Validation (expected 7.5 at 99%, 37.7 at 95%):**
+
+  | Model | 99% 20/80 | 99% 50/50 | 99% 80/20 | 95% 20/80 | 95% 50/50 | 95% 80/20 | Sum of K + C LR |
+  |---|---|---|---|---|---|---|---|
+  | VAE-monthly (E6) | 7 (K ✓, C ✓) | 12 (K ✓, C ✓) | 13 (K ✓, C ✓) | 48 (K ✓, C ✗) | 44 (K ✓, C ✗) | 43 (K ✓, C ✗) | 31.3 |
+  | **HS+VAE-monthly** | 6 (K ✓, C ✓) | 9 (K ✓, C ✓) | 9 (K ✓, C ✓) | 50 (K ✗ p=0.050, C ✗) | 45 (K ✓, C ✗) | 44 (K ✓, C ✗) | 36.2 |
+
+- **99% average ES vs average loss on violation days:** 0.69% vs 0.70% (20/80), 1.34% vs 1.52%
+  (50/50), 2.17% vs 2.48% (80/20).
+- **Conclusion:** the blend has the 99% violation count closest to expected (9 vs 12-13), but at
+  95% it has slightly more violations and they still cluster, so its total score is worse than
+  VAE-monthly. Few extreme days in validation: the 99% difference is 3-4 violations.
+
+## E8 · VAE-VIX on validation · 2026-11-22
+- **What:** VAE-monthly plus one extra condition: log VIX at the close of the last history day,
+  standardized with the training-days mean and std (log VIX 2.88 +/- 0.38 for 2004-2015), clipped
+  to the training range like the other features. Everything else identical.
+- **Commit:** `c253c53`. **Outputs:** `results/E8_val_vix/realism/` (`vae_realism.csv`,
+  `realism_criteria.csv`, two PNGs) and `results/E8_val_vix/backtest/`.
+- **Realism (trained on 2004-2015): 6/6 passed.** The VAE does not generate VIX, so the 20 paths
+  were conditioned on the real 2004-2015 VIX path (2,960 simulated days instead of 3,020): this
+  makes the check easier to pass (see the phase 2 plan). Compared with E6, the simulated band is
+  much narrower (S&P std 5-95% band 0.98-1.29% vs 0.75-2.09%), because the real VIX steers the
+  volatility; but S&P volatility clustering is weaker (ACF of |r| at lag 10: 0.18 [0.13, 0.26] vs
+  real 0.32, outside the band; not a criterion) and bond kurtosis is lower (6.4 vs 83.5).
+- **Validation:**
+
+  | Model | 99% 20/80 | 99% 50/50 | 99% 80/20 | 95% 20/80 | 95% 50/50 | 95% 80/20 | Sum of K + C LR |
+  |---|---|---|---|---|---|---|---|
+  | VAE-monthly (E6) | 7 (K ✓, C ✓) | 12 (K ✓, C ✓) | 13 (K ✓, C ✓) | 48 (K ✓, C ✗) | 44 (K ✓, C ✗) | 43 (K ✓, C ✗) | 31.3 |
+  | **VAE-VIX** | 8 (K ✓, C ✓) | 11 (K ✓, C ✓) | 10 (K ✓, C ✓) | 51 (K ✗, C ✗) | 49 (K ✓, C ✓) | 49 (K ✓, C ✗) | 34.8 |
+
+- **99% average ES vs average loss on violation days:** 0.64% vs 0.55% (20/80), 1.13% vs 1.17%
+  (50/50), 1.80% vs 2.05% (80/20).
+- **Checks:** VAE-monthly rows identical to E6; 38 retrainings per variant; 68 VAE-VIX forecasts
+  had clipped inputs.
+- **Conclusion:** VIX slightly improves the 99% counts and removes the 95% clustering for 50/50,
+  but gives a lower average VaR and more 95% violations, so its total score is a bit worse than
+  VAE-monthly. Passes realism, so it goes to the test run.
+
+## E9 · VAE-longvol: failed the realism check · 2026-11-22
+- **What:** VAE-monthly plus log volatility over 120 and 250 days per asset as conditions (16
+  features instead of 12; 250 days of history, so training starts 190 days later).
+- **Commit:** `c253c53`. **Outputs:** `results/E9_val_longvol/realism/` (`vae_realism.csv`,
+  `realism_criteria.csv`, two PNGs). No backtest.
+- **Realism (trained on 2004-2015): 5/6, FAILED** the stability criterion (all simulated |r| < 50%):
+  one of 20 paths reached a 57.7% daily S&P move (the next worst 45.3%; 7 of 20 paths go beyond the
+  real maximum of 11.6%). For comparison, the E6 reference passed with a worst path of 45.8%, so
+  both designs overshoot; VAE-longvol crossed the pre-set limit. Also outside the band (not
+  criteria): S&P ACF of |r| at lags 1 and 10 (0.17 and 0.15 vs real 0.27 and 0.32), i.e. weaker
+  volatility clustering than the reference, and the median 60-day correlation (-0.11 vs -0.27).
+- **Consequence (by the pre-registered rules):** VAE-longvol is not backtested and does not go to
+  the test run. Because VAE-VIX and VAE-longvol did not both pass, E10 (VAE-VIX-longvol) and E11
+  (HS+VAE-VIX-longvol) are not run. Nothing was changed to make it pass. Stopped here for the
+  user's decision.

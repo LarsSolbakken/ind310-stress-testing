@@ -17,8 +17,8 @@ from src.backtest import level, plot_backtest, run_backtest, summary_table
 from src.data import VAL_START, load_data
 from src.experiment import experiment_dir
 from src.portfolio import make_weights
-from src.vae import RollingVAEVaR
-from src.var_models import GarchVaR, HistoricalSimulation, NormalVaR
+from src.vae import VARIANTS, RollingVAEVaR
+from src.var_models import BlendVaR, GarchVaR, HistoricalSimulation, NormalVaR
 
 PORTFOLIOS = {
     "50-50": make_weights(SP500=0.5, BONDS=0.5),
@@ -37,11 +37,27 @@ def baselines():
     ]
 
 
+def vae(name):
+    """A phase 2 VAE variant: retrained monthly (every 20 trading days), see VARIANTS in src/vae.py."""
+    return RollingVAEVaR(refit_every=20, name=name, **VARIANTS[name])
+
+
+def blend(name, w=0.5):
+    """w * historical simulation + (1 - w) * the VAE variant `name`; w = 0.5 is the main version."""
+    label = f"HS+{name}" if w == 0.5 else f"HS+{name} (w={w})"
+    return BlendVaR(HistoricalSimulation(window=500), vae(name), w, label)
+
+
 # Each entry makes fresh instances (GARCH and the rolling VAEs keep state between days).
-# All VAE variants retrain monthly (every 20 trading days) with the same settings; see RESULTS.md.
+# Each phase 2 set also contains what the new variant is compared with (rows that must equal E6).
 # (E4/E5 also had VAE-frozen and VAE-yearly; they are reproducible from commit 02ab62a.)
 MODEL_SETS = {
-    "reference": lambda: [*baselines(), RollingVAEVaR(refit_every=20, name="VAE-monthly")],
+    "reference": lambda: [*baselines(), vae("VAE-monthly")],
+    "blend": lambda: [HistoricalSimulation(window=500), vae("VAE-monthly"), blend("VAE-monthly")],
+    "vix": lambda: [vae("VAE-monthly"), vae("VAE-VIX")],
+    "longvol": lambda: [vae("VAE-monthly"), vae("VAE-longvol")],
+    "vix-longvol": lambda: [vae("VAE-monthly"), vae("VAE-VIX-longvol")],
+    "blend-vix-longvol": lambda: [HistoricalSimulation(window=500), vae("VAE-VIX-longvol"), blend("VAE-VIX-longvol")],
 }
 
 

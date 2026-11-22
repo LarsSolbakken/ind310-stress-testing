@@ -106,3 +106,15 @@ class GarchVaR(VaRModel):
         if self.dist == "t":
             return {a: var_es_student_t(mu, sigma, self._params["nu"], a) for a in alphas}
         return {a: var_es_normal(mu, sigma, a) for a in alphas}
+
+
+class BlendVaR(VaRModel):
+    """Weighted average of two models' forecasts: VaR = w * first + (1 - w) * second, the same for ES.
+    Phase 2 uses historical simulation and a VAE with a fixed w = 0.5 (not chosen on data)."""
+
+    def __init__(self, first, second, w, name):
+        self.first, self.second, self.w, self.name = first, second, w, name
+
+    def forecast(self, history, weights, alphas):
+        f1, f2 = self.first.forecast(history, weights, alphas), self.second.forecast(history, weights, alphas)
+        return {a: tuple(self.w * np.asarray(f1[a]) + (1 - self.w) * np.asarray(f2[a])) for a in alphas}

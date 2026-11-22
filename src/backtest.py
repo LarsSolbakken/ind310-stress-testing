@@ -83,19 +83,34 @@ def summary_table(results, alphas, test_level=0.05):
     return pd.DataFrame(rows).set_index(["Level", "Model"])
 
 
+# Fixed colour per model family, so a model has the same colour in every figure (palette slots 1-8).
+# The panel titles name each model, so variants of one family can share a colour.
+MODEL_COLORS = {"Historical sim.": "#2a78d6", "Normal": "#eb6834", "GARCH-normal": "#1baf7a",
+                "GARCH-t": "#eda100", "VAE-frozen": "#e87ba4", "VAE-yearly": "#6250d6"}
+MONTHLY_VAE_COLOR, BLEND_COLOR = "#008300", "#e34948"  # VAE-monthly and its variants; HS+VAE blends
+
+
+def model_color(name):
+    if name in MODEL_COLORS:
+        return MODEL_COLORS[name]
+    if name.startswith("HS+"):
+        return BLEND_COLOR
+    if name.startswith("VAE-"):
+        return MONTHLY_VAE_COLOR
+    raise ValueError(f"No colour for model {name!r}: add it to MODEL_COLORS in src/backtest.py")
+
+
 def plot_backtest(results, alpha, path, title=""):
     """One panel per model: realised returns, -VaR line and violation dots."""
     import matplotlib.pyplot as plt
     from matplotlib.ticker import MaxNLocator
 
-    colors = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6"]  # palette order
-    if len(results) > len(colors):
-        raise ValueError(f"plot_backtest has {len(colors)} colours but got {len(results)} models")
     ink, muted, grid, surface = "#0b0b0b", "#52514e", "#e3e2de", "#fcfcfb"
     L = level(alpha)
     fig, axes = plt.subplots(len(results), 1, figsize=(11, 2.6 * len(results)),
                              sharex=True, sharey=True, facecolor=surface)
-    for ax, (name, df), color in zip(np.atleast_1d(axes), results.items(), colors):
+    for ax, (name, df) in zip(np.atleast_1d(axes), results.items()):
+        color = model_color(name)
         viol = df[df[f"viol_{L}"]]
         ax.set_facecolor(surface)
         ax.plot(df.index, df["ret"], color="#b9b8b2", lw=0.6)

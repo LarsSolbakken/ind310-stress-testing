@@ -56,7 +56,7 @@ made on training data only (fit 2004-2015, validate 2016-2018); the reasons are 
 of `src/vae.py`.
 
 ```bash
-python -m src.vae_realism --experiment <name>/realism  # train on 2004-2015, realism check -> results/<name>/realism/
+python -m src.vae_realism --experiment <name>/realism --variant VAE-VIX  # train on 2004-2015, realism check
 python -m src.train_vae   # phase 1 only: frozen model on 2004-2018 -> checkpoints/vae.pt (not in git)
 ```
 
@@ -69,7 +69,8 @@ days), GARCH(1,1)-normal and GARCH(1,1)-t (1000 days, refit every 20 days), and 
 Violations are tested with Kupiec (right number) and Christoffersen (no clustering).
 
 ```bash
-python -m src.run_backtests --experiment <name>/backtest --period validation --models reference --portfolio all
+python -m src.run_backtests --experiment <name>/backtest --period validation --models vix --portfolio all
+python -m src.collect_results --experiment <name>   # all phase 2 validation results in one table
 ```
 Outputs in `results/<name>/`: `var_backtest_<portfolio>.csv` (table), `var_forecasts_<portfolio>.csv`
 (daily VaR/ES), `var_backtest_<portfolio>_<99|95>.png` (plots), `vae_fits.csv` (when each rolling

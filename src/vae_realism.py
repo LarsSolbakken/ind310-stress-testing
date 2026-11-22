@@ -1,10 +1,14 @@
 """Check that VAE scenarios look like real returns, using training data only.
 
-  python -m src.vae_realism --experiment E6_name/realism   # results go to results/E6_name/realism/
+  python -m src.vae_realism --experiment E6_name/realism --variant VAE-VIX   # -> results/E6_name/realism/
 
 The VAE is trained (fit_generator, the same training as every retraining) on 2004 up to --train-end
 (default 2015-12-31, the development rule) and compared with the real returns of the same period;
 validation and test data are not used. (E3 used the 2004-2018 checkpoint; its files are results/vae_realism*.)
+--variant is a name from VARIANTS in src/vae.py. The VAE does not generate VIX, so for VIX variants the
+simulated paths are conditioned on the real VIX path; they are then `window` days shorter than the
+training period (the real VIX of the day before each simulated day must exist). The script exits with
+code 1 if a criterion fails (results are saved either way), so a backtest chained with && does not run.
 
 1. Free-running simulation: N_PATHS synthetic histories as long as the training period, each new
    day generated from the model's own previous WINDOW days. Their stylized facts (fat tails, volatility
@@ -14,6 +18,7 @@ validation and test data are not used. (E3 used the 2004-2018 checkpoint; its fi
 The pass criteria in check() were fixed before looking at any results.
 """
 import argparse
+import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -24,7 +29,8 @@ from src.data import load_data
 from src.experiment import experiment_dir
 from src.portfolio import make_weights, portfolio_returns
 from src.var_models import var_es_from_scenarios
-from src.vae import SEED, WINDOW, VAEVaR, fit_generator, make_deterministic
+from src.backtest import model_color
+from src.vae import SEED, VARIANTS, VAEVaR, fit_generator, make_deterministic
 
 N_PATHS = 20
 TRAIN_END = "2015-12-31"
@@ -92,7 +98,7 @@ def style(ax, title):
     ax.set_title(title, loc="left", color=INK, fontsize=10)
 
 
-def plot_stylized(train, paths, path):
+def plot_stylized(train, paths, path, name, color):
     assets = list(train.columns)
     stocks, bonds = assets[:2]
     pooled = paths.reshape(-1, len(assets))
@@ -105,15 +111,15 @@ def plot_stylized(train, paths, path):
         real_q, sim_q = 100 * np.quantile(train[a], probs), 100 * np.quantile(pooled[:, j], probs)
         lim = [min(real_q.min(), sim_q.min()), max(real_q.max(), sim_q.max())]
         ax.plot(lim, lim, color=MUTED, lw=1, ls="--")
-        ax.plot(real_q, sim_q, "o", color=VAE, ms=3, mec=SURFACE, mew=0.5)
+        ax.plot(real_q, sim_q, "o", color=color, ms=3, mec=SURFACE, mew=0.5)
         ax.set_xlabel("real quantile (%)", color=MUTED)
         ax.set_ylabel("simulated quantile (%)", color=MUTED)
 
         ax = axes[1, j]
         style(ax, f"{a}: autocorrelation of |returns| (volatility clustering)")
         sim_acf = np.array([[pd.Series(np.abs(p[:, j])).autocorr(k) for k in lags] for p in paths])
-        ax.fill_between(lags, *np.quantile(sim_acf, [0.05, 0.95], axis=0), color=VAE, alpha=0.25, lw=0)
-        ax.plot(lags, np.median(sim_acf, axis=0), color=VAE, lw=1.5, label="VAE simulated (median, 5-95% band)")
+        ax.fill_between(lags, *np.quantile(sim_acf, [0.05, 0.95], axis=0), color=color, alpha=0.25, lw=0)
+        ax.plot(lags, np.median(sim_acf, axis=0), color=color, lw=1.5, label="VAE simulated (median, 5-95% band)")
         ax.plot(lags, [train[a].abs().autocorr(k) for k in lags], color=REAL, lw=1.5, label=f"Real {period(train)}")
         ax.axhline(0, color=MUTED, lw=0.8)
         ax.set_xlabel("lag (days)", color=MUTED)
@@ -124,13 +130,13 @@ def plot_stylized(train, paths, path):
     ax = axes[2, 0]
     style(ax, "60-day rolling stock-bond correlation: distribution")
     bins = np.linspace(-1, 1, 41)
-    ax.hist(np.concatenate(sim_roll), bins=bins, density=True, color=VAE, alpha=0.45, label="VAE simulated (all paths)")
+    ax.hist(np.concatenate(sim_roll), bins=bins, density=True, color=color, alpha=0.45, label="VAE simulated (all paths)")
     ax.hist(real_roll, bins=bins, density=True, histtype="step", color=REAL, lw=1.5, label=f"Real {period(train)}")
     ax.legend(frameon=False)
     ax = axes[2, 1]
     style(ax, "60-day rolling stock-bond correlation over time")
     ax.plot(np.arange(len(real_roll)), real_roll.to_numpy(), color=REAL, lw=1, label=f"Real {period(train)}")
-    ax.plot(np.arange(len(sim_roll[0])), sim_roll[0].to_numpy(), color=VAE, lw=1, label="VAE simulated path 1")
+    ax.plot(np.arange(len(sim_roll[0])), sim_roll[0].to_numpy(), color=color, lw=1, label="VAE simulated path 1")
     ax.axhline(0, color=MUTED, lw=0.8)
     ax.set_xlabel("trading day", color=MUTED)
     ax.legend(frameon=False)
@@ -140,21 +146,21 @@ def plot_stylized(train, paths, path):
     ax.plot(train.index, train[stocks], color=REAL, lw=0.6)
     ax2 = axes[3, 1]
     style(ax2, f"{stocks} daily returns: VAE simulated path 1")
-    ax2.plot(np.arange(len(paths[0])), paths[0][:, 0], color=VAE, lw=0.6)
+    ax2.plot(np.arange(len(paths[0])), paths[0][:, 0], color=color, lw=0.6)
     ax2.set_xlabel("trading day", color=MUTED)
     lim = max(np.abs(train[stocks]).max(), np.abs(paths[0][:, 0]).max()) * 1.05
     for a in (ax, ax2):
         a.set_ylim(-lim, lim)
         a.yaxis.set_major_formatter(lambda y, _: f"{y:.0%}")
 
-    fig.suptitle(f"VAE realism check: {N_PATHS} free-running simulated paths vs real returns (training period)",
+    fig.suptitle(f"{name} realism check: {N_PATHS} free-running simulated paths vs real returns (training period)",
                  x=0.01, ha="left", color=INK, fontsize=11)
     fig.tight_layout()
     fig.savefig(path, dpi=150)
     plt.close(fig)
 
 
-def plot_conditional(train, gen, insample, path):
+def plot_conditional(train, gen, insample, path, name, color):
     stocks, bonds = list(train.columns)[:2]
     fig = plt.figure(figsize=(11, 9), facecolor=SURFACE)
     grid = fig.add_gridspec(2, 2, height_ratios=[1.2, 1])
@@ -171,7 +177,7 @@ def plot_conditional(train, gen, insample, path):
         ax = fig.add_subplot(grid[0, j])
         style(ax, f"{label}: 10,000 scenarios for {day}\n{stocks} vol last 20 days {vol:.1f}%/day, "
                   f"50/50 99% VaR {var99:.1%}")
-        ax.plot(scenarios[stocks], scenarios[bonds], "o", color=VAE, ms=1.5, alpha=0.3, mew=0)
+        ax.plot(scenarios[stocks], scenarios[bonds], "o", color=color, ms=1.5, alpha=0.3, mew=0)
         ax.set_xlim(-lim, lim)
         ax.set_ylim(-lim / 3, lim / 3)
         ax.set_xlabel(f"{stocks} return", color=MUTED)
@@ -181,10 +187,10 @@ def plot_conditional(train, gen, insample, path):
 
     ax = fig.add_subplot(grid[1, :])
     viol = insample[insample["viol_99"]]
-    style(ax, f"In-sample: VAE 99% VaR for the 50/50 portfolio, {period(train)} (the model was trained on these days)\n"
+    style(ax, f"In-sample: {name} 99% VaR for the 50/50 portfolio, {period(train)} (the model was trained on these days)\n"
               f"{len(viol)} violations, {len(insample) * 0.01:.0f} expected")
     ax.plot(insample.index, insample["ret"], color="#b9b8b2", lw=0.6)
-    ax.plot(insample.index, -insample["var_99"], color=VAE, lw=1.2)
+    ax.plot(insample.index, -insample["var_99"], color=color, lw=1.2)
     ax.plot(viol.index, viol["ret"], "o", color=INK, ms=3, mec=SURFACE, mew=0.8)
     ax.axhline(0, color=MUTED, lw=0.8)
     ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0%}")
@@ -196,17 +202,24 @@ def plot_conditional(train, gen, insample, path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--experiment", required=True, help="name of the new results folder, e.g. E6_name/realism")
+    parser.add_argument("--variant", default="VAE-monthly", choices=list(VARIANTS))
     parser.add_argument("--train-end", default=TRAIN_END)
     args = parser.parse_args()
     out = experiment_dir(args.experiment)  # stops if it already exists
 
     train, _ = load_data()
     train = train.loc[:args.train_end]  # nothing after the training period is used
-    gen = fit_generator(train)
+    gen = fit_generator(train, **VARIANTS[args.variant])
     make_deterministic()
-    print(f"Trained on {train.index[0].date()} to {train.index[-1].date()} ({len(train)} days)")
+    print(f"{args.variant} trained on {train.index[0].date()} to {train.index[-1].date()} ({len(train)} days), "
+          f"{gen.c_min.size} condition features, window {gen.window} days")
 
-    paths = gen.simulate_paths(train.iloc[:WINDOW], n_steps=len(train), n_paths=N_PATHS, seed=SEED)
+    if gen.vix_stats is None:
+        paths = gen.simulate_paths(train.iloc[:gen.window], n_steps=len(train), n_paths=N_PATHS, seed=SEED)
+    else:  # step t simulates real day window + t, conditioned on the real VIX of the day before
+        log_vix = gen.log_vix.reindex(train.index).to_numpy()
+        paths = gen.simulate_paths(train.iloc[:gen.window], n_steps=len(train) - gen.window, n_paths=N_PATHS,
+                                   seed=SEED, log_vix_path=log_vix[gen.window - 1:-1])
     sims = pd.DataFrame([stylized_facts(pd.DataFrame(p, columns=train.columns)) for p in paths])
     table = pd.DataFrame({"Real": stylized_facts(train), "Sim median": sims.median(),
                           "Sim 5%": sims.quantile(0.05), "Sim 95%": sims.quantile(0.95)})
@@ -219,13 +232,17 @@ def main():
     print(f"{sum(results.values())} of {len(results)} criteria passed")
     model = VAEVaR(path=None)
     model.generator = gen
-    insample = run_backtest(model, train, WEIGHTS, train.index[WINDOW], alphas=(0.01,))
+    insample = run_backtest(model, train, WEIGHTS, train.index[gen.window], alphas=(0.01,))
 
     out.mkdir(parents=True)  # only now, so a crashed run leaves nothing behind
     table.to_csv(out / "vae_realism.csv")
-    plot_stylized(train, paths, out / "vae_realism_stylized.png")
-    plot_conditional(train, gen, insample, out / "vae_realism_conditional.png")
+    pd.Series(results, name="passed").rename_axis("criterion").to_csv(out / "realism_criteria.csv")
+    color = model_color(args.variant)
+    plot_stylized(train, paths, out / "vae_realism_stylized.png", args.variant, color)
+    plot_conditional(train, gen, insample, out / "vae_realism_conditional.png", args.variant, color)
     print(f"Saved in {out}")
+    if not all(results.values()):
+        sys.exit(f"{args.variant} failed the realism check: do not backtest it")
 
 
 if __name__ == "__main__":

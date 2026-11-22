@@ -5,10 +5,13 @@ Workflow:
   python -m src.vae_realism --experiment <name>   # check that generated scenarios look like real returns
   python -m src.run_backtests --experiment <name> # VAE variants run through the same backtest as the baselines
 
-The three VAE variants backtested on 2019-2024 (the only ones, see README):
+Phase 1 VAE variants (backtested on 2019-2024 in E4-E5):
   VAEVaR                        "VAE-frozen"   trained once on 2004-2018
   RollingVAEVaR(refit_every=20)  "VAE-monthly"  retrained every 20 trading days on all data up to the day before
   RollingVAEVaR(refit_every=252) "VAE-yearly"   the same, every 252 trading days
+Phase 2 variants (VARIANTS below) all retrain monthly and change one thing in the condition:
+  "VAE-VIX" adds log VIX at the last close, "VAE-longvol" adds volatility over 120 and 250 days,
+  "VAE-VIX-longvol" adds both. The defaults give exactly the phase 1 model.
 
 Inside the model all returns are standardized: (r - training mean) / training std, per asset.
   condition c : summary of the last WINDOW days (see condition_features)
@@ -43,6 +46,7 @@ from scipy.stats import chi2
 from torch import nn
 from torch.distributions import Normal
 
+from src.data import load_vix
 from src.portfolio import portfolio_returns
 from src.var_models import VaRModel, var_es_from_scenarios
 
@@ -54,6 +58,19 @@ FREE_BITS = 0.1
 EPOCHS = 77  # epochs of the frozen model (early stopping in train_vae); every retraining uses exactly this
 CHECKPOINT =Path(__file__).resolve().parents[1] / "checkpoints" / "vae.pt"
 
+LONG_VOL_HORIZONS = (5, 20, 60, 120, 250)
+VARIANTS = {  # phase 2: what each VAE variant changes (all retrain monthly with otherwise identical settings)
+    "VAE-monthly": dict(),
+    "VAE-VIX": dict(use_vix=True),
+    "VAE-longvol": dict(vol_horizons=LONG_VOL_HORIZONS),
+    "VAE-VIX-longvol": dict(vol_horizons=LONG_VOL_HORIZONS, use_vix=True),
+}
+
+
+def window_for(vol_horizons):
+    """Days of history needed for the condition features."""
+    return max(*vol_horizons, *CORR_HORIZONS)
+
 
 def make_deterministic(seed=SEED):
     """Fix random seeds and use deterministic, single-threaded torch, so reruns match exactly."""
@@ -63,30 +80,35 @@ def make_deterministic(seed=SEED):
     torch.set_num_threads(1)
 
 
-def condition_features(windows):
-    """windows: (n, WINDOW, assets) standardized returns -> (n, features) float32 array.
+def condition_features(windows, vol_horizons=VOL_HORIZONS, extra=None):
+    """windows: (n, window, assets) standardized returns -> (n, features) float32 array.
 
-    Per asset: log realized volatility over the last 5, 20 and 60 days, the last day's return and
-    the total return of the last 20 days (scaled by 1/sqrt(20)). Plus the realized correlation of
-    each pair of assets over the last 20 and 60 days. For 2 assets: 5 * 2 + 2 = 12 features.
+    Per asset: log realized volatility over each of vol_horizons (5, 20 and 60 days), the last day's
+    return and the total return of the last 20 days (scaled by 1/sqrt(20)). Plus the realized
+    correlation of each pair of assets over the last 20 and 60 days. For 2 assets: 5 * 2 + 2 = 12
+    features. extra: optional (n,) exogenous condition (standardized log VIX), added last.
     """
     d = windows.shape[2]
     upper = np.triu_indices(d, k=1)
-    features = [np.log(np.sqrt((windows[:, -h:] ** 2).mean(axis=1)) + 1e-6) for h in VOL_HORIZONS]
+    features = [np.log(np.sqrt((windows[:, -h:] ** 2).mean(axis=1)) + 1e-6) for h in vol_horizons]
     features += [windows[:, -1], windows[:, -20:].sum(axis=1) / np.sqrt(20)]
     for h in CORR_HORIZONS:
         recent = windows[:, -h:]
         vol = np.sqrt((recent**2).mean(axis=1))
         corr = np.einsum("nwi,nwj->nij", recent, recent) / h / (vol[:, :, None] * vol[:, None, :] + 1e-12)
         features.append(corr[:, upper[0], upper[1]])
+    if extra is not None:
+        features.append(np.asarray(extra)[:, None])
     return np.concatenate(features, axis=1).astype(np.float32)
 
 
-def make_samples(z_returns, window=WINDOW):
+def make_samples(z_returns, window=WINDOW, vol_horizons=VOL_HORIZONS, extra=None):
     """z_returns: (T, assets) standardized returns -> (conditions, targets).
-    Sample i uses days i .. i+window-1 as condition and day i+window as target."""
+    Sample i uses days i .. i+window-1 as condition and day i+window as target; extra (T,) is
+    taken on the condition's last day i+window-1."""
     idx = np.arange(len(z_returns) - window)[:, None] + np.arange(window)[None, :]
-    return condition_features(z_returns[idx]), z_returns[window:].astype(np.float32)
+    last = None if extra is None else np.asarray(extra)[window - 1:-1]
+    return condition_features(z_returns[idx], vol_horizons, last), z_returns[window:].astype(np.float32)
 
 
 def mlp(n_in, hidden, n_out):
@@ -237,40 +259,57 @@ class ScenarioGenerator:
     Condition features are clipped to [c_min, c_max], the range seen in training, so the network
     never has to extrapolate: a state more extreme than any training day is treated as the most
     extreme training state.
+
+    With vix_stats = (mean, std) of log VIX on the training days, the VIX at the close of the last
+    history day is an extra condition; only that day's value is read (known before the forecast day).
     """
 
-    def __init__(self, model, assets, mean, std, c_min, c_max, window=WINDOW):
+    def __init__(self, model, assets, mean, std, c_min, c_max, window=WINDOW, vol_horizons=VOL_HORIZONS,
+                 vix_stats=None):
         self.model, self.assets, self.window = model.eval(), list(assets), window
         self.mean, self.std = np.asarray(mean, dtype=float), np.asarray(std, dtype=float)
         self.c_min, self.c_max = np.asarray(c_min, dtype=np.float32), np.asarray(c_max, dtype=np.float32)
+        self.vol_horizons, self.vix_stats = tuple(vol_horizons), vix_stats
+        self.log_vix = np.log(load_vix()) if vix_stats else None
 
     def standardize(self, returns):
         return (returns[self.assets].to_numpy() - self.mean) / self.std
 
-    def conditions(self, z_windows):
-        """(n, window, assets) standardized returns -> clipped condition features as a tensor."""
-        return torch.as_tensor(np.clip(condition_features(z_windows), self.c_min, self.c_max))
+    def vix_condition(self, log_vix):
+        """Standardized log VIX (array), or None for a model without VIX."""
+        return None if self.vix_stats is None else (np.asarray(log_vix) - self.vix_stats[0]) / self.vix_stats[1]
+
+    def features(self, history):
+        """Unclipped condition features (1, features) of the market state at the end of `history`."""
+        vix = None if self.vix_stats is None else self.vix_condition([self.log_vix[history.index[-1]]])
+        return condition_features(self.standardize(history.iloc[-self.window:])[None], self.vol_horizons, vix)
+
+    def clip(self, c):
+        return torch.as_tensor(np.clip(c, self.c_min, self.c_max))
 
     def is_clipped(self, history):
         """True if the market state at the end of `history` is outside the range seen in training,
         so that the condition features get clipped."""
-        c = condition_features(self.standardize(history.iloc[-self.window:])[None])
+        c = self.features(history)
         return bool(((c < self.c_min) | (c > self.c_max)).any())
 
     def sample(self, history, n, seed):
-        """n scenarios of next-day simple returns (DataFrame), given the last `window` rows of history."""
-        c = self.conditions(self.standardize(history.iloc[-self.window:])[None]).expand(n, -1)
+        """n scenarios of next-day simple returns (DataFrame), given the end of history."""
+        c = self.clip(self.features(history)).expand(n, -1)
         draws = self.model.sample(c, torch.Generator().manual_seed(seed)).numpy()
         return pd.DataFrame(draws * self.std + self.mean, columns=self.assets)
 
-    def simulate_paths(self, init_window, n_steps, n_paths, seed):
+    def simulate_paths(self, init_window, n_steps, n_paths, seed, log_vix_path=None):
         """Free-running simulation: each new day is drawn given the model's own previous `window`
-        days, starting from the real days in init_window. Returns (n_paths, n_steps, assets)."""
+        days, starting from the real days in init_window. Returns (n_paths, n_steps, assets).
+        The VAE does not generate VIX: for a VIX model, step t is conditioned on log_vix_path[t]
+        (the real VIX of the day before the corresponding real day)."""
         gen = torch.Generator().manual_seed(seed)
         z = np.repeat(self.standardize(init_window.iloc[-self.window:])[None], n_paths, axis=0)
         out = np.empty((n_paths, n_steps, len(self.assets)))
         for t in range(n_steps):
-            out[:, t] = self.model.sample(self.conditions(z), gen).numpy()
+            vix = None if self.vix_stats is None else np.full(n_paths, self.vix_condition(log_vix_path[t]))
+            out[:, t] = self.model.sample(self.clip(condition_features(z, self.vol_horizons, vix)), gen).numpy()
             z = np.concatenate([z[:, 1:], out[:, t, None]], axis=1)
         return out * self.std + self.mean
 
@@ -279,7 +318,8 @@ class ScenarioGenerator:
         path.parent.mkdir(exist_ok=True)
         torch.save({"state_dict": self.model.state_dict(), "config": self.model.config,
                     "assets": self.assets, "mean": self.mean.tolist(), "std": self.std.tolist(),
-                    "c_min": self.c_min.tolist(), "c_max": self.c_max.tolist(), "window": self.window}, path)
+                    "c_min": self.c_min.tolist(), "c_max": self.c_max.tolist(), "window": self.window,
+                    "vol_horizons": self.vol_horizons, "vix_stats": self.vix_stats}, path)
 
     @classmethod
     def load(cls, path=CHECKPOINT):
@@ -288,17 +328,25 @@ class ScenarioGenerator:
         ckpt = torch.load(path)
         model = CVAE(**ckpt["config"])
         model.load_state_dict(ckpt["state_dict"])
-        return cls(model, ckpt["assets"], ckpt["mean"], ckpt["std"], ckpt["c_min"], ckpt["c_max"], ckpt["window"])
+        return cls(model, ckpt["assets"], ckpt["mean"], ckpt["std"], ckpt["c_min"], ckpt["c_max"], ckpt["window"],
+                   ckpt.get("vol_horizons", VOL_HORIZONS), ckpt.get("vix_stats"))
 
 
-def fit_generator(returns, epochs=EPOCHS, seed=SEED):
+def fit_generator(returns, epochs=EPOCHS, seed=SEED, vol_horizons=VOL_HORIZONS, use_vix=False):
     """Train a CVAE on all of `returns` for a fixed number of epochs (no validation) and return it
-    as a ScenarioGenerator. Standardization and the clipping range come from the same data.
-    Used for the frozen model (train_vae) and for every rolling retraining."""
+    as a ScenarioGenerator. Standardization (also of log VIX) and the clipping range come from the
+    same data. Used for the frozen model (train_vae), the realism check and every rolling retraining."""
     mean, std = returns.mean().to_numpy(), returns.std().to_numpy()
-    c, x = make_samples((returns.to_numpy() - mean) / std)
+    vix_stats, extra = None, None
+    if use_vix:
+        log_vix = np.log(load_vix()).reindex(returns.index)  # only the training days
+        vix_stats = (float(log_vix.mean()), float(log_vix.std()))
+        extra = ((log_vix - vix_stats[0]) / vix_stats[1]).to_numpy()
+    window = window_for(vol_horizons)
+    c, x = make_samples((returns.to_numpy() - mean) / std, window, vol_horizons, extra)
     model, _ = train_cvae(x, c, epochs=epochs, seed=seed)
-    return ScenarioGenerator(model, returns.columns, mean, std, c.min(axis=0), c.max(axis=0))
+    return ScenarioGenerator(model, returns.columns, mean, std, c.min(axis=0), c.max(axis=0), window,
+                             vol_horizons, vix_stats)
 
 
 class VAEVaR(VaRModel):
@@ -324,27 +372,27 @@ class VAEVaR(VaRModel):
         return {a: var_es_from_scenarios(port, a) for a in alphas}
 
 
-_trained = {}  # (last training date, seed) -> ScenarioGenerator; training is deterministic, so it is shared
+_trained = {}  # (last training date, seed, variant) -> ScenarioGenerator; training is deterministic, so it is shared
 
 
 class RollingVAEVaR(VAEVaR):
     """VAE retrained from scratch every `refit_every` forecasts on all data up to the day before,
     with exactly the frozen model's settings (architecture, features, EPOCHS epochs, seed).
 
-    refit_every=20 is "VAE-monthly" (the same rhythm as GARCH), 252 is "VAE-yearly". `fits` records
-    every retraining. Trained models are cached by their last training date, so the portfolios
-    (and the two variants, where dates coincide) share the trainings.
+    refit_every=20 is "VAE-monthly" (the same rhythm as GARCH), 252 is "VAE-yearly". `variant` are
+    fit_generator options (VARIANTS). `fits` records every retraining. Trained models are cached by
+    their last training date and variant, so the portfolios share the trainings.
     """
 
-    def __init__(self, refit_every, name, n_scenarios=10_000, seed=SEED):
+    def __init__(self, refit_every, name, n_scenarios=10_000, seed=SEED, **variant):
         super().__init__(path=None, n_scenarios=n_scenarios, seed=seed, name=name)
-        self.refit_every, self._calls, self.fits = refit_every, 0, []
+        self.refit_every, self._calls, self.fits, self.variant = refit_every, 0, [], variant
 
     def forecast(self, history, weights, alphas):
         if self._calls % self.refit_every == 0:
-            key = (history.index[-1], self.seed)
+            key = (history.index[-1], self.seed, tuple(sorted(self.variant.items())))
             if key not in _trained:
-                _trained[key] = fit_generator(history, seed=self.seed)
+                _trained[key] = fit_generator(history, seed=self.seed, **self.variant)
             self.generator = _trained[key]
             self.fits.append({"train_end": history.index[-1].date(), "train_days": len(history),
                               "checksum": checksum(self.generator.model)})

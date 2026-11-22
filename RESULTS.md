@@ -24,6 +24,9 @@ clustering); ✓ = pass, ✗ = reject at the 5% level.
 | E7 | 2026-11-22 | HS+VAE-monthly (w = 0.5) | validation 2016-2018 | `c253c53` | fewer 99% violations; 95% still clusters; score 36.2 vs 31.3 |
 | E8 | 2026-11-22 | VAE-VIX | train 2004-2015, validation 2016-2018 | `c253c53` | realism 6/6; score 34.8 vs 31.3 |
 | E9 | 2026-11-22 | VAE-longvol | train 2004-2015 | `c253c53` | **failed realism (5/6: one path exploded to 57.7%)**; not backtested; E10-E11 not run |
+| E10 | - | VAE-VIX-longvol | - | - | not run (VAE-longvol failed realism) |
+| E11 | - | HS+VAE-VIX-longvol | - | - | not run (needs VAE-VIX-longvol) |
+| E12 | 2026-11-22 | Combined validation table, main model | validation results only | `521b781` | main model: VAE-monthly (31.3) |
 
 ---
 
@@ -355,3 +358,38 @@ realism check trains on 2004-2015 and compares with real 2004-2015 returns (6 cr
   the test run. Because VAE-VIX and VAE-longvol did not both pass, E10 (VAE-VIX-longvol) and E11
   (HS+VAE-VIX-longvol) are not run. Nothing was changed to make it pass. Stopped here for the
   user's decision.
+
+## E12 · Combined validation table and main model · 2026-11-22
+- **What:** all phase 2 validation results (E6-E11) in one table, with the pre-registered
+  main-model rule applied. No model was run; `src/collect_results.py` reads the saved tables and
+  checks that rows shared between experiments equal E6 (they do: E7 2 models, E8 1 model).
+- **Commit:** `521b781` (code: `df567b9`, with a pandas dtype fix in `521b781`; the first attempt
+  crashed before saving anything).
+- **Outputs:** `results/E12_val_summary/validation_table.csv` (every portfolio x level x model,
+  all backtest columns plus Kupiec + Christoffersen LR), `validation_overview.csv` (the table
+  below), `main_model.csv`.
+- **Validation 2016-2018 (expected 7.5 at 99%, 37.7 at 95%):**
+
+  | Exp. | Model | Realism | 99% 20/80 | 99% 50/50 | 99% 80/20 | 95% 20/80 | 95% 50/50 | 95% 80/20 | 99% ES / loss (50/50) | K + C LR |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | E6 | Historical sim. | - | 7 (K ✓, C ✗) | 12 (K ✓, C ✓) | 13 (K ✓, C ✓) | 48 (K ✓, C ✗) | 46 (K ✓, C ✗) | 45 (K ✓, C ✗) | 1.49% / 1.45% | 52.6 |
+  | E6 | Normal | - | 16 (K ✗, C ✗) | 26 (K ✗, C ✗) | 27 (K ✗, C ✗) | 52 (K ✗, C ✗) | 45 (K ✓, C ✗) | 45 (K ✓, C ✗) | 1.02% / 1.18% | 146.2 |
+  | E6 | GARCH-normal | - | 11 (K ✓, C ✓) | 19 (K ✗, C ✓) | 15 (K ✗, C ✓) | 46 (K ✓, C ✗) | 36 (K ✓, C ✓) | 37 (K ✓, C ✓) | 0.96% / 1.12% | 35.9 |
+  | E6 | GARCH-t | - | 10 (K ✓, C ✓) | 11 (K ✓, C ✓) | 11 (K ✓, C ✓) | 49 (K ✓, C ✗) | 36 (K ✓, C ✓) | 38 (K ✓, C ✓) | 1.18% / 1.14% | 24.2 |
+  | E6 | **VAE-monthly** | 6/6 | 7 (K ✓, C ✓) | 12 (K ✓, C ✓) | 13 (K ✓, C ✓) | 48 (K ✓, C ✗) | 44 (K ✓, C ✗) | 43 (K ✓, C ✗) | 1.19% / 1.30% | **31.3** |
+  | E7 | HS+VAE-monthly | no new VAE | 6 (K ✓, C ✓) | 9 (K ✓, C ✓) | 9 (K ✓, C ✓) | 50 (K ✗, C ✗) | 45 (K ✓, C ✗) | 44 (K ✓, C ✗) | 1.34% / 1.52% | 36.2 |
+  | E8 | VAE-VIX | 6/6 | 8 (K ✓, C ✓) | 11 (K ✓, C ✓) | 10 (K ✓, C ✓) | 51 (K ✗, C ✗) | 49 (K ✓, C ✓) | 49 (K ✓, C ✗) | 1.13% / 1.17% | 34.8 |
+  | E9 | VAE-longvol | 5/6, failed | - | - | - | - | - | - | - | - |
+  | E10 | VAE-VIX-longvol | not run | - | - | - | - | - | - | - | - |
+  | E11 | HS+VAE-VIX-longvol | not run | - | - | - | - | - | - | - | - |
+
+- **Main model (pre-registered rule: lowest Kupiec LR + Christoffersen LR among the VAE variants
+  and blends): VAE-monthly, 31.3** (VAE-VIX 34.8, HS+VAE-monthly 36.2). GARCH-t (24.2) is a
+  baseline and not a candidate. With few extreme days in validation, the VAE variants are within
+  a few violations of each other, so the choice is weakly supported.
+- **Choices for the test run (written before it, per the plan):** one run on 2019-2024 with the
+  same data, portfolios, levels and backtest: the four baselines, VAE-monthly (main model),
+  HS+VAE-monthly (w = 0.5) and VAE-VIX, i.e. every variant that passed the realism check; plus
+  HS+VAE-monthly with w = 0.25 and w = 0.75 as a sensitivity analysis only. VAE-longvol, E10 and
+  E11 are not tested. Whether to add an HS+VAE-VIX blend (not pre-registered; would first need its
+  own validation entry) is open. **Status: the test run waits for the user's go-ahead.**

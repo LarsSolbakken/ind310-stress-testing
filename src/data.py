@@ -1,8 +1,9 @@
 """Download prices, convert to daily simple returns, and split into train/test.
 
-Assets (all downloaded with yfinance, USD):
-  - SP500 : ^GSPC
-  - BONDS : AGG (iShares US Aggregate Bond ETF)
+Assets (all downloaded with yfinance, USD, total return: dividends and coupons included):
+  - SP500 : ^SP500TR (S&P 500 total return index; experiments E1-E5 used ^GSPC, without dividends)
+  - BONDS : AGG (iShares US Aggregate Bond ETF, adjusted close)
+The VIX (^VIX) is loaded separately as a level, not a return: it is a condition, not an asset.
 
 To add an asset, add one line to YF_TICKERS, e.g. "GOLD": "GLD".
 OSEBX (Norway) is not on Yahoo before 2013; the CSV loader is kept below, commented out.
@@ -13,12 +14,14 @@ import pandas as pd
 import yfinance as yf
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
-YF_CACHE = DATA_DIR / "yf_prices.csv"
+YF_CACHE = DATA_DIR / "yf_close.csv"  # one column per Yahoo ticker (yf_prices.csv is the old ^GSPC cache)
 
-YF_TICKERS = {"SP500": "^GSPC", "BONDS": "AGG"}  # name -> Yahoo ticker
+YF_TICKERS = {"SP500": "^SP500TR", "BONDS": "AGG"}  # name -> Yahoo ticker
+VIX_TICKER = "^VIX"
 HOLDOUT_START = "2025-01-01"  # 2025 onwards is a final holdout: never downloaded or used
 START, END = "2004-01-01", HOLDOUT_START  # END is exclusive in yfinance
 SPLIT_DATE = "2018-12-31"  # train: up to and including this date, test: after
+VAL_START = "2016-01-01"  # development: fit on data up to 2015, validate on 2016-2018
 
 # --- OSEBX from CSV (disabled for now) ---------------------------------------------
 # To re-enable: uncomment, add "OSEBX" to the column list in load_data(), and save the
@@ -49,17 +52,30 @@ SPLIT_DATE = "2018-12-31"  # train: up to and including this date, test: after
 # ------------------------------------------------------------------------------------
 
 
-def download_prices(refresh=False):
-    """Adjusted close prices for the yfinance assets, cached in data/yf_prices.csv."""
+def download_close(refresh=False):
+    """Adjusted close of every ticker (assets and VIX), one column per Yahoo ticker, cached in
+    data/yf_close.csv. Columns are named by ticker, so changing a ticker can never reuse old data."""
+    tickers = [*YF_TICKERS.values(), VIX_TICKER]
     if YF_CACHE.exists() and not refresh:
         cached = pd.read_csv(YF_CACHE, index_col=0, parse_dates=True)
-        if set(YF_TICKERS) <= set(cached.columns):  # cache covers all current assets
-            return check_no_holdout(cached[list(YF_TICKERS)])
-    raw = yf.download(list(YF_TICKERS.values()), start=START, end=END, auto_adjust=True, progress=False)
-    prices = check_no_holdout(raw["Close"].rename(columns={v: k for k, v in YF_TICKERS.items()})[list(YF_TICKERS)])
+        if set(tickers) <= set(cached.columns):
+            return check_no_holdout(cached[tickers])
+    raw = yf.download(tickers, start=START, end=END, auto_adjust=True, progress=False)
+    close = check_no_holdout(raw["Close"][tickers])
     DATA_DIR.mkdir(exist_ok=True)
-    prices.to_csv(YF_CACHE)
-    return prices
+    close.to_csv(YF_CACHE)
+    return close
+
+
+def download_prices(refresh=False):
+    """Adjusted close prices of the assets, columns named as in YF_TICKERS."""
+    close = download_close(refresh)
+    return close[list(YF_TICKERS.values())].rename(columns={v: k for k, v in YF_TICKERS.items()})
+
+
+def load_vix(refresh=False):
+    """VIX closing level per day (a Series). The VIX of day t is known at the end of day t."""
+    return download_close(refresh)[VIX_TICKER].dropna().rename("VIX")
 
 
 def check_no_holdout(prices):

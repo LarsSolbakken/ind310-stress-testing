@@ -1,14 +1,16 @@
-"""Check that VAE scenarios look like real returns, using the training period (2004-2018) only.
+"""Check that VAE scenarios look like real returns, using training data only.
 
-  python -m src.vae_realism --experiment E6_name   # results go to results/E6_name/ (must not exist)
+  python -m src.vae_realism --experiment E6_name/realism   # results go to results/E6_name/realism/
 
-(The results of experiment E3 are the files results/vae_realism*.)
+The VAE is trained (fit_generator, the same training as every retraining) on 2004 up to --train-end
+(default 2015-12-31, the development rule) and compared with the real returns of the same period;
+validation and test data are not used. (E3 used the 2004-2018 checkpoint; its files are results/vae_realism*.)
 
 1. Free-running simulation: N_PATHS synthetic histories as long as the training period, each new
    day generated from the model's own previous WINDOW days. Their stylized facts (fat tails, volatility
-   clustering, stock-bond correlation) are compared with the real 2004-2018 returns.
+   clustering, stock-bond correlation) are compared with the real returns of the training period.
 2. Conditional check: scenario clouds on a calm and a stormy day, and the VAE's 99% VaR over
-   2004-2018 against the real returns.
+   the training period against the real returns.
 The pass criteria in check() were fixed before looking at any results.
 """
 import argparse
@@ -22,10 +24,11 @@ from src.data import load_data
 from src.experiment import experiment_dir
 from src.portfolio import make_weights, portfolio_returns
 from src.var_models import var_es_from_scenarios
-from src.vae import SEED, WINDOW, ScenarioGenerator, VAEVaR, make_deterministic
+from src.vae import SEED, WINDOW, VAEVaR, fit_generator, make_deterministic
 
 N_PATHS = 20
-CALM_DAY, STORMY_DAY = "2017-06-01", "2008-10-10"
+TRAIN_END = "2015-12-31"
+CALM_DAY, STORMY_DAY = "2014-06-02", "2008-10-10"  # E3 used 2017-06-01, which is now validation data
 WEIGHTS = make_weights(SP500=0.5, BONDS=0.5)
 VAE, REAL = "#e87ba4", "#52514e"  # VAE keeps its colour from the backtest plots; real data is neutral
 INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e3e2de", "#fcfcfb"
@@ -73,6 +76,10 @@ def check(table, assets, paths):
     }
 
 
+def period(r):
+    return f"{r.index[0].year}-{r.index[-1].year}"
+
+
 def style(ax, title):
     ax.set_facecolor(SURFACE)
     ax.grid(color=GRID, lw=0.8)
@@ -107,7 +114,7 @@ def plot_stylized(train, paths, path):
         sim_acf = np.array([[pd.Series(np.abs(p[:, j])).autocorr(k) for k in lags] for p in paths])
         ax.fill_between(lags, *np.quantile(sim_acf, [0.05, 0.95], axis=0), color=VAE, alpha=0.25, lw=0)
         ax.plot(lags, np.median(sim_acf, axis=0), color=VAE, lw=1.5, label="VAE simulated (median, 5-95% band)")
-        ax.plot(lags, [train[a].abs().autocorr(k) for k in lags], color=REAL, lw=1.5, label="Real 2004-2018")
+        ax.plot(lags, [train[a].abs().autocorr(k) for k in lags], color=REAL, lw=1.5, label=f"Real {period(train)}")
         ax.axhline(0, color=MUTED, lw=0.8)
         ax.set_xlabel("lag (days)", color=MUTED)
         ax.legend(frameon=False)
@@ -118,18 +125,18 @@ def plot_stylized(train, paths, path):
     style(ax, "60-day rolling stock-bond correlation: distribution")
     bins = np.linspace(-1, 1, 41)
     ax.hist(np.concatenate(sim_roll), bins=bins, density=True, color=VAE, alpha=0.45, label="VAE simulated (all paths)")
-    ax.hist(real_roll, bins=bins, density=True, histtype="step", color=REAL, lw=1.5, label="Real 2004-2018")
+    ax.hist(real_roll, bins=bins, density=True, histtype="step", color=REAL, lw=1.5, label=f"Real {period(train)}")
     ax.legend(frameon=False)
     ax = axes[2, 1]
     style(ax, "60-day rolling stock-bond correlation over time")
-    ax.plot(np.arange(len(real_roll)), real_roll.to_numpy(), color=REAL, lw=1, label="Real 2004-2018")
+    ax.plot(np.arange(len(real_roll)), real_roll.to_numpy(), color=REAL, lw=1, label=f"Real {period(train)}")
     ax.plot(np.arange(len(sim_roll[0])), sim_roll[0].to_numpy(), color=VAE, lw=1, label="VAE simulated path 1")
     ax.axhline(0, color=MUTED, lw=0.8)
     ax.set_xlabel("trading day", color=MUTED)
     ax.legend(frameon=False)
 
     ax = axes[3, 0]
-    style(ax, f"{stocks} daily returns: real 2004-2018")
+    style(ax, f"{stocks} daily returns: real {period(train)}")
     ax.plot(train.index, train[stocks], color=REAL, lw=0.6)
     ax2 = axes[3, 1]
     style(ax2, f"{stocks} daily returns: VAE simulated path 1")
@@ -174,7 +181,7 @@ def plot_conditional(train, gen, insample, path):
 
     ax = fig.add_subplot(grid[1, :])
     viol = insample[insample["viol_99"]]
-    style(ax, f"In-sample: VAE 99% VaR for the 50/50 portfolio, 2004-2018 (the model was trained on these days)\n"
+    style(ax, f"In-sample: VAE 99% VaR for the 50/50 portfolio, {period(train)} (the model was trained on these days)\n"
               f"{len(viol)} violations, {len(insample) * 0.01:.0f} expected")
     ax.plot(insample.index, insample["ret"], color="#b9b8b2", lw=0.6)
     ax.plot(insample.index, -insample["var_99"], color=VAE, lw=1.2)
@@ -188,12 +195,16 @@ def plot_conditional(train, gen, insample, path):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--experiment", required=True, help="name of the new results folder, e.g. E6_realism")
-    out = experiment_dir(parser.parse_args().experiment)  # stops if it already exists
+    parser.add_argument("--experiment", required=True, help="name of the new results folder, e.g. E6_name/realism")
+    parser.add_argument("--train-end", default=TRAIN_END)
+    args = parser.parse_args()
+    out = experiment_dir(args.experiment)  # stops if it already exists
 
+    train, _ = load_data()
+    train = train.loc[:args.train_end]  # nothing after the training period is used
+    gen = fit_generator(train)
     make_deterministic()
-    train, _ = load_data()  # the test period is not used
-    gen = ScenarioGenerator.load()
+    print(f"Trained on {train.index[0].date()} to {train.index[-1].date()} ({len(train)} days)")
 
     paths = gen.simulate_paths(train.iloc[:WINDOW], n_steps=len(train), n_paths=N_PATHS, seed=SEED)
     sims = pd.DataFrame([stylized_facts(pd.DataFrame(p, columns=train.columns)) for p in paths])
@@ -206,7 +217,9 @@ def main():
     for name, ok in results.items():
         print(f"{'PASS' if ok else 'FAIL'}  {name}")
     print(f"{sum(results.values())} of {len(results)} criteria passed")
-    insample = run_backtest(VAEVaR(), train, WEIGHTS, train.index[WINDOW], alphas=(0.01,))
+    model = VAEVaR(path=None)
+    model.generator = gen
+    insample = run_backtest(model, train, WEIGHTS, train.index[WINDOW], alphas=(0.01,))
 
     out.mkdir(parents=True)  # only now, so a crashed run leaves nothing behind
     table.to_csv(out / "vae_realism.csv")

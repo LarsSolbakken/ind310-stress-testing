@@ -13,17 +13,28 @@ and portfolio optimization.
 
 ## Data
 - Daily prices 2004–2024 from Yahoo Finance via `yfinance`.
-- Train: 2004–2018. Test: 2019–2024.
+- Train: 2004–2018 (development: fit on 2004–2015, validate on 2016–2018). Test: 2019–2024.
 - **Final holdout: 2025 onwards is never downloaded or used** (`src/data.py` stops if it finds any).
-- Assets: S&P 500 (`^GSPC`) and bond ETF (`AGG`), USD. Add more in `YF_TICKERS` in `src/data.py`.
+- Assets: S&P 500 total return index (`^SP500TR`, with dividends) and bond ETF (`AGG`, adjusted
+  close, with coupons), USD. Experiments E1-E5 used `^GSPC` (without dividends). The VIX (`^VIX`) is
+  loaded as a level for use as a condition. Add assets in `YF_TICKERS` in `src/data.py`.
 - OSEBX is not on Yahoo before 2013; its CSV loader is commented out in `src/data.py` for later.
 - Data is not committed (see `.gitignore`); `src/data.py` downloads it into `data/`.
 - Overview plot: `python -m src.plot_data` -> `results/data_overview.png`.
 
 ## Pre-registered test-period experiments
-To avoid overfitting to the test period, it is only used to evaluate these three VAE variants
-(next to the baselines). No other VAE variants are run on 2019–2024, and nothing is tuned on
-test-period results.
+### Phase 2 (current): develop on validation, then one test run
+All development happens on the validation period 2016–2018, with training on data up to 2015.
+The test period 2019–2024 is run once, only after the choices are written in RESULTS.md.
+All models get the same data, periods, portfolios, levels, backtest and updating rule (only data
+known on the day before). All VAE variants retrain monthly with identical settings; only the one
+thing being tested changes, and each must pass the realism check before it is backtested. The
+variants, the fixed blend weight (w = 0.5) and the rule for picking the main model are listed in
+RESULTS.md ("Phase 2 plan").
+
+### Phase 1 (done, E4-E5, `^GSPC` data)
+The test period was used to evaluate these three VAE variants (next to the baselines); nothing
+was tuned on test-period results.
 
 | Name | What | Experiment |
 |---|---|---|
@@ -45,20 +56,20 @@ made on training data only (fit 2004-2015, validate 2016-2018); the reasons are 
 of `src/vae.py`.
 
 ```bash
-python -m src.train_vae                        # train (seconds), saves checkpoints/vae.pt (not in git; seed 42)
-python -m src.vae_realism --experiment <name>  # realism check vs real 2004-2018 data -> results/<name>/
+python -m src.vae_realism --experiment <name>/realism  # train on 2004-2015, realism check -> results/<name>/realism/
+python -m src.train_vae   # phase 1 only: frozen model on 2004-2018 -> checkpoints/vae.pt (not in git)
 ```
 
 ## VaR/ES backtest
-Portfolio of S&P 500 and AGG, rebalanced daily (50/50, 20/80, 80/20). For every test day,
-1-day VaR and ES at 99% and 95% are forecast from data up to the day before with historical
-simulation (500 days), a normal distribution (500 days), GARCH(1,1)-normal and GARCH(1,1)-t
-(1000 days, refit every 20 days), and the three VAE variants (10,000 scenarios per day).
+Portfolio of S&P 500 and AGG, rebalanced daily (50/50, 20/80, 80/20). For every day of the
+validation (2016–2018) or test period (2019–2024), 1-day VaR and ES at 99% and 95% are forecast
+from data up to the day before with historical simulation (500 days), a normal distribution (500
+days), GARCH(1,1)-normal and GARCH(1,1)-t (1000 days, refit every 20 days), and the VAE variants
+(10,000 scenarios per day).
 Violations are tested with Kupiec (right number) and Christoffersen (no clustering).
 
 ```bash
-python -m src.run_backtests --experiment <name>                  # 50/50 (train the VAE first)
-python -m src.run_backtests --experiment <name> --portfolio all  # all three portfolios
+python -m src.run_backtests --experiment <name>/backtest --period validation --models reference --portfolio all
 ```
 Outputs in `results/<name>/`: `var_backtest_<portfolio>.csv` (table), `var_forecasts_<portfolio>.csv`
 (daily VaR/ES), `var_backtest_<portfolio>_<99|95>.png` (plots), `vae_fits.csv` (when each rolling

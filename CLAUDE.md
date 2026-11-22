@@ -10,18 +10,32 @@ with the Kupiec test, and do CVaR portfolio optimization.
 
 ## Data
 - Daily prices 2004–2024 from yfinance, stored in `data/` (git-ignored).
-- Assets: S&P 500 (^GSPC) and AGG via yfinance (OSEBX loader is commented out in `src/data.py`; add assets in `YF_TICKERS`). `src/data.py:load_data()` returns (train, test) simple returns.
+- Assets: S&P 500 total return (^SP500TR; E1-E5 used ^GSPC) and AGG via yfinance; ^VIX is loaded
+  as a level with `load_vix()`, not as an asset (OSEBX loader is commented out in `src/data.py`; add
+  assets in `YF_TICKERS`). `src/data.py:load_data()` returns (train, test) simple returns. Cache
+  `data/yf_close.csv` has one column per ticker (`data/yf_prices.csv` is the old ^GSPC cache).
 - Strict split: train 2004–2018, test 2019–2024. Never fit anything on test data.
 - 2025 onwards is the final holdout: never download or use it (`check_no_holdout` in `src/data.py`).
 
 ## Experiment rules (to avoid overfitting the test period)
-- Only three VAE variants are ever evaluated on 2019–2024: VAE-frozen, VAE-monthly, VAE-yearly
-  (README, "Pre-registered test-period experiments"). Don't add test-period variants or tune on
-  test results without the user's explicit decision.
+- All development happens on the validation period 2016–2018, with training on data up to and
+  including 2015 (`--period validation`, realism check `--train-end 2015-12-31`).
+- The test period 2019–2024 is run only after the choices are written in RESULTS.md, and then
+  once. Don't add test-period variants or tune on test results without the user's explicit decision.
+  (Phase 1, E4-E5, tested VAE-frozen, VAE-monthly and VAE-yearly; see README.)
+- All models are treated alike: the same data (^SP500TR and AGG), periods, portfolios (20/80,
+  50/50, 80/20), levels (99% and 95%) and backtest (violations, Kupiec, Christoffersen, ES vs
+  realised loss), and every model only uses data known on the day before each forecast.
+- All VAE variants use the same architecture, training rule (EPOCHS), seed, clipping, 10,000
+  scenarios and monthly retraining (every 20 trading days). Only the one thing being tested changes.
+- Every new VAE variant must pass the realism check (6 criteria) before it is backtested.
+- Save results in the same format (`summary_table` CSVs), so everything can be combined in one table.
 - Never overwrite or delete results. Each experiment writes to a new `results/<experiment>/`
   folder (`src/experiment.py`); E1-E4 files sit directly in `results/`.
 - Log every experiment in RESULTS.md (date, what, key settings, commit, output files, main
   numbers), including failures. Commit the code before running, so the entry can cite the commit.
+- The phase 2 plan (variants, fixed blend weight w = 0.5, how the main model is chosen) is
+  pre-registered in RESULTS.md; follow it.
 
 ## Layout
 - `src/` reusable code; `notebooks/` experiments; `results/` figures/tables; RESULTS.md experiment log.
@@ -39,10 +53,11 @@ with the Kupiec test, and do CVaR portfolio optimization.
   the training range), `ScenarioGenerator`, `fit_generator` (shared by all trainings), and the
   plug-ins `VAEVaR` ("VAE-frozen") and `RollingVAEVaR` ("VAE-monthly"/"VAE-yearly", EPOCHS = 77).
   Design rationale is in its docstring. Use these names in all tables and plots.
-- Order: `python -m src.train_vae` -> `python -m src.vae_realism --experiment <name>` (gate: 6 pass
-  criteria fixed in advance) -> `python -m src.run_backtests --experiment <name>`. Checkpoint
-  `checkpoints/vae.pt` is git-ignored; training is deterministic (seed 42, 1 CPU thread; the frozen
-  model's weights checksum is 2e7e6b527cd6).
+- Phase 2 order: `python -m src.vae_realism --experiment <name>/realism` (trains on 2004-2015; gate: 6
+  pass criteria fixed in advance) -> `python -m src.run_backtests --experiment <name>/backtest
+  --period validation --models <set> --portfolio all`. Training is deterministic (seed 42, 1 CPU
+  thread). Phase 1 used `python -m src.train_vae` and the git-ignored checkpoint `checkpoints/vae.pt`
+  (^GSPC data, weights checksum 2e7e6b527cd6).
 - Make model choices on fit 2004-2015 / validation 2016-2018 only, never on test-period results.
 
 ## Conventions

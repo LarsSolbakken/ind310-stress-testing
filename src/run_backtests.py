@@ -1,21 +1,23 @@
-"""Backtest all VaR/ES models (baselines and the three VAE variants) on the test period.
+"""Backtest VaR/ES models on the validation period (development) or the test period (once).
 
-  python -m src.run_backtests --experiment E6_name                  # 50/50 portfolio
-  python -m src.run_backtests --experiment E6_name --portfolio all  # all portfolios in PORTFOLIOS
+  python -m src.run_backtests --experiment E6_name --period validation --models reference --portfolio all
 
+--period validation : forecasts for 2016-2018; only data up to 2018-12-31 is passed in, so the test
+                      period cannot be used by accident. The rolling VAEs start from data up to 2015.
+--period test       : forecasts for 2019-2024 (run only after the choices are written in RESULTS.md).
+--models            : a model set from MODEL_SETS.
 Results go to a new folder results/<experiment>/; the script stops if that folder already exists,
 because results are never overwritten. Log every run in RESULTS.md.
-The VAE variants need a trained model first: python -m src.train_vae
 """
 import argparse
 
 import pandas as pd
 
 from src.backtest import level, plot_backtest, run_backtest, summary_table
-from src.data import load_data
+from src.data import VAL_START, load_data
 from src.experiment import experiment_dir
 from src.portfolio import make_weights
-from src.vae import RollingVAEVaR, VAEVaR
+from src.vae import RollingVAEVaR
 from src.var_models import GarchVaR, HistoricalSimulation, NormalVaR
 
 PORTFOLIOS = {
@@ -26,18 +28,21 @@ PORTFOLIOS = {
 ALPHAS = (0.01, 0.05)  # 99% and 95%
 
 
-def all_models():
-    """Fresh instances every run (GARCH and the rolling VAEs keep state between days).
-    The three VAE variants are the only ones tested on 2019-2024 (see README)."""
+def baselines():
     return [
         HistoricalSimulation(window=500),
         NormalVaR(window=500),
         GarchVaR(dist="normal", window=1000, refit_every=20),
         GarchVaR(dist="t", window=1000, refit_every=20),
-        VAEVaR(name="VAE-frozen"),
-        RollingVAEVaR(refit_every=20, name="VAE-monthly"),
-        RollingVAEVaR(refit_every=252, name="VAE-yearly"),
     ]
+
+
+# Each entry makes fresh instances (GARCH and the rolling VAEs keep state between days).
+# All VAE variants retrain monthly (every 20 trading days) with the same settings; see RESULTS.md.
+# (E4/E5 also had VAE-frozen and VAE-yearly; they are reproducible from commit 02ab62a.)
+MODEL_SETS = {
+    "reference": lambda: [*baselines(), RollingVAEVaR(refit_every=20, name="VAE-monthly")],
+}
 
 
 def print_table(table):
@@ -51,22 +56,22 @@ def print_table(table):
     print(show.to_string())
 
 
-def run(weights, asset_returns, test_start):
-    models, results = all_models(), {}
+def run(models, weights, asset_returns, start):
+    results = {}
     for model in models:
         print(f"  {model.name} ...", flush=True)
-        results[model.name] = run_backtest(model, asset_returns, weights, test_start, ALPHAS)
+        results[model.name] = run_backtest(model, asset_returns, weights, start, ALPHAS)
     return models, results
 
 
-def save(out, name, weights, results):
+def save(out, name, weights, results, period_text):
     table = summary_table(results, ALPHAS)
     table.to_csv(out / f"var_backtest_{name}.csv")
     pd.concat(results, names=["model", "date"]).to_csv(out / f"var_forecasts_{name}.csv")
     weights_text = ", ".join(f"{w:.0%} {asset}" for asset, w in weights.items())
     for a in ALPHAS:
         plot_backtest(results, a, out / f"var_backtest_{name}_{level(a)}.png",
-                      title=f"1-day VaR {level(a)}% backtest, {weights_text}")
+                      title=f"1-day VaR {level(a)}% backtest, {period_text}, {weights_text}")
     print(f"\nPortfolio {name}:")
     print_table(table)
 
@@ -83,21 +88,27 @@ def save_vae_logs(out, models):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--experiment", required=True, help="name of the new results folder, e.g. E6_name")
+    parser.add_argument("--period", required=True, choices=["validation", "test"])
+    parser.add_argument("--models", required=True, choices=list(MODEL_SETS))
     parser.add_argument("--portfolio", default="50-50", choices=[*PORTFOLIOS, "all"])
     args = parser.parse_args()
     out = experiment_dir(args.experiment)  # stops if it already exists
 
     train, test = load_data()
-    asset_returns = pd.concat([train, test])
+    if args.period == "validation":
+        asset_returns, start = train, train.index[train.index.searchsorted(pd.Timestamp(VAL_START))]
+    else:
+        asset_returns, start = pd.concat([train, test]), test.index[0]
+    period_text = f"{args.period} {start.date()} to {asset_returns.index[-1].date()}"
     names = list(PORTFOLIOS) if args.portfolio == "all" else [args.portfolio]
     runs = {}
     for name in names:
-        print(f"\nPortfolio {name} (test {test.index[0].date()} to {test.index[-1].date()}):", flush=True)
-        runs[name] = run(PORTFOLIOS[name], asset_returns, test.index[0])
+        print(f"\nPortfolio {name} ({period_text}):", flush=True)
+        runs[name] = run(MODEL_SETS[args.models](), PORTFOLIOS[name], asset_returns, start)
 
     out.mkdir(parents=True)  # only now, so a crashed run leaves nothing behind
     for name, (_, results) in runs.items():
-        save(out, name, PORTFOLIOS[name], results)
+        save(out, name, PORTFOLIOS[name], results, period_text)
     save_vae_logs(out, runs[names[-1]][0])  # the same for every portfolio
     print(f"\nSaved in {out}")
 

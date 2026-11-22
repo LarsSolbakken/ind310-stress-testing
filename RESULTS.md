@@ -4,9 +4,10 @@ One entry per experiment, oldest first. Each entry has the date, what was done, 
 the commit of the code that produced it, the output files and the main numbers. All results are
 kept, including the ones that did not work; files are never overwritten (from E5 on, each
 experiment has its own folder in `results/`). The test period 2019-2024 is only used for the
-pre-registered experiments in the README; 2025 onwards is a final holdout and has not been downloaded.
+pre-registered experiments (README; phase 2 plan below); 2025 onwards is a final holdout and has
+not been downloaded.
 
-Common setup unless stated otherwise: S&P 500 (`^GSPC`) and AGG daily simple returns; portfolios
+Common setup of phase 1 (E1-E5) unless stated otherwise: S&P 500 (`^GSPC`) and AGG daily simple returns; portfolios
 50/50, 20/80, 80/20 (stocks/bonds), rebalanced daily; 1-day VaR and ES at 99% and 95%; test period
 2019-01-02 to 2024-12-31 = 1,510 days, so 15.1 violations are expected at 99% and 75.5 at 95%.
 Notation: **K** = Kupiec test (right number of violations), **C** = Christoffersen test (no
@@ -19,6 +20,56 @@ clustering); ✓ = pass, ✗ = reject at the 5% level.
 | E3 | 2026-10-25 | VAE realism check | train 2004-2018 | `a1e95e3` | 6/6 criteria after 60-day memory + clipping |
 | E4 | 2026-10-25 | VAE-frozen backtest | test 2019-2024 | `a1e95e3` | behaves like GARCH-t; fails Kupiec at 99% |
 | E5 | 2026-10-25 | VAE-monthly and VAE-yearly | test 2019-2024 | `8fd5478` | retraining helps a little; no VAE variant passes Kupiec |
+| E6 | 2026-11-22 | Phase 2 reference: ^SP500TR, baselines and VAE-monthly | train 2004-2015, validation 2016-2018 | see entry | planned |
+
+---
+
+## Phase 2 plan (pre-registered 2026-11-22, before any phase 2 result)
+Goal: improve the VAE before the final report without overfitting the test period. The rules are
+in CLAUDE.md ("Experiment rules"); in short: all development on the validation period 2016-2018
+with training on data up to 2015; the test period 2019-2024 is run once, after the choices below
+are written here; all models are treated alike; every new VAE variant must pass the realism check.
+
+**Common setup of phase 2:** S&P 500 total return (`^SP500TR`, with dividends; phase 1 used
+`^GSPC`, without) and AGG (adjusted close, with coupons). Same portfolios (20/80, 50/50, 80/20),
+levels (99%, 95%) and backtest as phase 1. Validation: 2016-01-04 to 2018-12-31 = 754 days, so 7.5
+violations are expected at 99% and 37.7 at 95%; each forecast uses data from 2004 up to the day
+before. All VAE variants: the phase 1 architecture and training (77 epochs, seed 42, Student-t
+decoder, free bits, clipping to the training range), 10,000 scenarios, retrained from scratch every
+20 trading days on all data known at that date (first training on data up to 2015-12-31). The
+realism check trains on 2004-2015 and compares with real 2004-2015 returns (6 criteria as in E3).
+
+**Variants** (each changes one thing against VAE-monthly):
+
+| ID | Name | What changes | Runs if |
+|---|---|---|---|
+| E6 | VAE-monthly | reference: phase 1 design on the new data | (passes realism, else stop and report) |
+| E7 | HS+VAE-monthly | VaR and ES = 0.5 x historical sim. + 0.5 x VAE-monthly | always (no new VAE) |
+| E8 | VAE-VIX | + log VIX at the last close as an extra condition | passes realism |
+| E9 | VAE-longvol | + volatility over 120 and 250 days as conditions (window 60 -> 250 days) | passes realism |
+| E10 | VAE-VIX-longvol | both VIX and long volatility | VAE-VIX and VAE-longvol both pass; then must pass realism itself |
+| E11 | HS+VAE-VIX-longvol | 0.5 x historical sim. + 0.5 x VAE-VIX-longvol | VAE-VIX-longvol passes realism |
+| E12 | | combined validation table and choice of the main model | |
+
+- **Blend weight fixed at w = 0.5** for all blend variants. It is not chosen on validation: 2016-2018
+  has too few extreme days to choose a weight reliably. On the test period w = 0.25 and 0.75 are
+  also reported, as a sensitivity analysis only; the main blend variants stay at w = 0.5.
+- **Realism check with VIX:** the VAE does not generate VIX, so in the free-running simulation the
+  VIX condition follows the real 2004-2015 VIX path. This makes the check easier to pass (part of
+  the volatility clustering comes from the real VIX), so a pass means less for the VIX variants.
+- **Main model:** among VAE-monthly and the new variants that are run (blends count when their VAE
+  passed realism), the one with the lowest sum of Kupiec LR + Christoffersen LR over the 3
+  portfolios x 2 levels on validation. This rule only picks one main model, written here before the
+  test period is run; it does not decide which variants are tested.
+- **Test run (once):** the baselines and every variant that passed the realism check, in one run,
+  all reported, plus the w = 0.25/0.75 sensitivity for the blends.
+- **Caveats, known in advance:** (1) the validation period has few extreme days (S&P moves beyond
+  3%: 7 days in 2016-2018 vs 88 in 2004-2015; 7.5 expected violations at 99%), so differences of a
+  few violations there are mostly noise. (2) The realism check with real VIX is easier to pass (see
+  above). (3) The test period was already seen in phase 1, so the phase 2 test run is not fully
+  blind; 2025-2026 remains the untouched holdout. (4) The 77 epochs were chosen on 2016-2018 in E2;
+  this applies to all variants alike. (5) VAE-longvol needs 250 days of history, so its training
+  starts 190 days later than the other variants'.
 
 ---
 
@@ -181,3 +232,13 @@ clustering); ✓ = pass, ✗ = reject at the 5% level.
   and 20/80, more for 80/20. No VAE variant passes Kupiec at 99% or 95% for any portfolio; all
   pass Christoffersen. Historical simulation is still the only model that passes Kupiec at 99%,
   and its violations cluster.
+
+## E6 · Phase 2 reference: ^SP500TR, baselines and VAE-monthly on validation · 2026-11-22
+- **What:** switch the stock data to `^SP500TR`, check that the phase 1 VAE design still passes the
+  realism check (trained on 2004-2015), then backtest the four baselines and VAE-monthly on the
+  validation period 2016-2018. This is the reference for E7-E11.
+- **Why ^SP500TR:** `^GSPC` leaves out dividends (about 1.95% a year in 2004-2024) while AGG
+  includes coupons, so the two assets were not measured the same way.
+- **Data check:** same 3,774 training days as phase 1; AGG returns equal the phase 1 download up to
+  3e-6 (Yahoo rounding); VIX available on every return day.
+- **Status:** planned; code committed before the run.

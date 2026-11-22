@@ -11,12 +11,12 @@ import time
 import matplotlib.pyplot as plt
 import numpy as np
 
-from src.data import load_data
+from src.data import VAL_START, load_data
 from src.experiment import RESULTS_DIR
 from src.vae import (CHECKPOINT, EPOCHS, WINDOW, checksum, evaluate, fit_generator, iwae_nll, kl_per_dim,
                      make_samples, train_cvae)
 
-VAL_START = "2016-01-01"
+
 INK, MUTED, GRID, SURFACE = "#0b0b0b", "#52514e", "#e3e2de", "#fcfcfb"
 
 

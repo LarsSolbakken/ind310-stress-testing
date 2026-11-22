@@ -20,7 +20,7 @@ clustering); ✓ = pass, ✗ = reject at the 5% level.
 | E3 | 2026-10-25 | VAE realism check | train 2004-2018 | `a1e95e3` | 6/6 criteria after 60-day memory + clipping |
 | E4 | 2026-10-25 | VAE-frozen backtest | test 2019-2024 | `a1e95e3` | behaves like GARCH-t; fails Kupiec at 99% |
 | E5 | 2026-10-25 | VAE-monthly and VAE-yearly | test 2019-2024 | `8fd5478` | retraining helps a little; no VAE variant passes Kupiec |
-| E6 | 2026-11-22 | Phase 2 reference: ^SP500TR, baselines and VAE-monthly | train 2004-2015, validation 2016-2018 | see entry | planned |
+| E6 | 2026-11-22 | Phase 2 reference: ^SP500TR, baselines and VAE-monthly | train 2004-2015, validation 2016-2018 | `521f23d` | VAE passes realism 6/6; on validation GARCH-t is best, VAE-monthly second |
 
 ---
 
@@ -241,4 +241,41 @@ realism check trains on 2004-2015 and compares with real 2004-2015 returns (6 cr
   includes coupons, so the two assets were not measured the same way.
 - **Data check:** same 3,774 training days as phase 1; AGG returns equal the phase 1 download up to
   3e-6 (Yahoo rounding); VIX available on every return day.
-- **Status:** planned; code committed before the run.
+- **Commit:** `521f23d` (code and phase 2 plan committed before the run).
+- **Outputs:** `results/E6_val_reference/realism/` (`vae_realism.csv`, `vae_realism_stylized.png`,
+  `vae_realism_conditional.png`); `results/E6_val_reference/backtest/` (`var_backtest_<portfolio>.csv`,
+  `var_forecasts_<portfolio>.csv`, `var_backtest_<portfolio>_<99|95>.png`, `vae_fits.csv`,
+  `vae_clipped_days.csv`).
+- **Realism check (trained on 2004-2015, 3,020 days): 6/6 criteria passed.** Model: weights
+  checksum `a53f7c4774eb`, Student-t degrees of freedom 4.82, 4/4 latent dimensions used (KL about
+  0.1 each). Real vs simulated median [5-95% band]: S&P excess kurtosis 11.7 vs 9.3 [3.2, 102];
+  S&P 1% quantile -3.48% vs -2.91% [-5.85, -1.77]; S&P ACF of |r| at lag 10 0.32 vs 0.18;
+  stock-bond correlation -0.133 vs -0.169 [-0.307, -0.028]. Outside the band, but not a criterion:
+  bond skew (-2.58), bond ACF of |r| at lag 1 (0.36 vs 0.21) and the median 60-day correlation
+  (-0.27 vs -0.18). As in E3, extremes overshoot: 10 of 20 paths have an S&P day beyond the real
+  maximum of 11.6% (worst 45.8%). In-sample 99% VaR (50/50, 2004-2015): 37 violations vs 30 expected.
+- **Validation backtest, 2016-01-04 to 2018-12-31 (754 days; expected 7.5 at 99%, 37.7 at 95%):**
+
+  | Model | 99% 20/80 | 99% 50/50 | 99% 80/20 | 95% 20/80 | 95% 50/50 | 95% 80/20 | Kupiec LR + Christoffersen LR (sum of 6) |
+  |---|---|---|---|---|---|---|---|
+  | Historical sim. | 7 (K ✓, C ✗) | 12 (K ✓, C ✓) | 13 (K ✓, C ✓) | 48 (K ✓, C ✗) | 46 (K ✓, C ✗) | 45 (K ✓, C ✗) | 52.6 |
+  | Normal | 16 (K ✗, C ✗) | 26 (K ✗, C ✗) | 27 (K ✗, C ✗) | 52 (K ✗, C ✗) | 45 (K ✓, C ✗) | 45 (K ✓, C ✗) | 146.2 |
+  | GARCH-normal | 11 (K ✓, C ✓) | 19 (K ✗, C ✓) | 15 (K ✗, C ✓) | 46 (K ✓, C ✗) | 36 (K ✓, C ✓) | 37 (K ✓, C ✓) | 35.9 |
+  | GARCH-t | 10 (K ✓, C ✓) | 11 (K ✓, C ✓) | 11 (K ✓, C ✓) | 49 (K ✓, C ✗) | 36 (K ✓, C ✓) | 38 (K ✓, C ✓) | **24.2** |
+  | **VAE-monthly** | 7 (K ✓, C ✓) | 12 (K ✓, C ✓) | 13 (K ✓, C ✓) | 48 (K ✓, C ✗) | 44 (K ✓, C ✗) | 43 (K ✓, C ✗) | **31.3** |
+
+- **99% average ES vs average loss on violation days (VAE-monthly):** 0.66% vs 0.65% (20/80),
+  1.19% vs 1.30% (50/50), 1.90% vs 2.07% (80/20). GARCH-t: 0.60% vs 0.59%, 1.18% vs 1.14%, 1.96% vs 2.08%.
+- **Violations per year, 50/50, 2016/2017/2018:** 99%: VAE-monthly 2/2/8, GARCH-t 3/2/6,
+  historical sim. 3/0/9; 95%: VAE-monthly 12/7/25, GARCH-t 10/6/20, historical sim. 10/1/35.
+  Most violations are in February and October-December 2018.
+- **Retraining and clipping:** 38 retrainings (first on data up to 2015-12-31, checksum equal to
+  the realism model, `a53f7c4774eb`; last on data up to 2018-12-10). 58 of 754 forecasts had
+  clipped inputs, mostly because 2017 was calmer than anything in 2004-2015 (S&P 60-day and 20-day
+  volatility below the training minimum); clipping then makes the VaR slightly too high, not too low.
+- **Conclusion:** the phase 1 VAE design still passes the realism check on the new data. On
+  validation all three VAE 99% results pass Kupiec and Christoffersen, but at 95% its violations
+  cluster (Christoffersen rejects for all portfolios). GARCH-t has the lowest Kupiec + Christoffersen
+  sum (24.2), VAE-monthly is second (31.3). Validation is calm (only 7 S&P days beyond 3%), so
+  these differences are small and uncertain. This is the reference for E7-E11. Run time: realism
+  27 s, backtest 1 min.

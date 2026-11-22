@@ -27,8 +27,9 @@ clustering); ✓ = pass, ✗ = reject at the 5% level.
 | E10 | - | VAE-VIX-longvol | - | - | not run (VAE-longvol failed realism) |
 | E11 | - | HS+VAE-VIX-longvol | - | - | not run (needs VAE-VIX-longvol) |
 | E12 | 2026-11-22 | Combined validation table, main model | validation results only | `521b781` | main model: VAE-monthly (31.3); choice replaced by amendment 1 |
-| E13 | 2026-11-22 | HS+VAE-VIX (w = 0.5) | validation 2016-2018 | see entry | planned (amendment 1) |
-| E14 | 2026-11-22 | VAE-vol120 | train 2004-2015, validation 2016-2018 | see entry | planned (amendment 1), one attempt |
+| E13 | 2026-11-22 | HS+VAE-VIX (w = 0.5) | validation 2016-2018 | `6b260f5` | score 38.2; goes to the test run |
+| E14 | 2026-11-22 | VAE-vol120 | train 2004-2015, validation 2016-2018 | `6b260f5` | realism 6/6; score 41.2 (worst VAE on validation); goes to the test run |
+| E15 | 2026-11-22 | Combined validation table (E6-E14) | validation results only | `6b260f5` | no main model picked (amendment 1) |
 
 ---
 
@@ -427,3 +428,65 @@ Decided by the user after seeing the validation results (E6-E12) and before anyt
   own validation entry) is open. **Status: the test run waits for the user's go-ahead.**
 - **Replaced by amendment 1 (before any test run):** the main model is chosen on the test period
   instead; HS+VAE-VIX and VAE-vol120 were added (E13, E14); the updated list is in amendment 1.
+
+## E13 · HS+VAE-VIX (blend, w = 0.5) on validation · 2026-11-22
+- **What:** VaR and ES = 0.5 x historical simulation + 0.5 x VAE-VIX (amendment 1, replacing the
+  planned HS+VAE-VIX-longvol). No new VAE (VAE-VIX passed realism in E8).
+- **Commit:** `6b260f5` (amendment 1 and code committed before the run).
+  **Outputs:** `results/E13_val_blend_vix/backtest/` (same files as E6).
+- **Validation:** 99%: 7 (20/80), 10 (50/50), 10 (80/20), all K ✓ C ✓; 95%: 51 (K ✗, C ✗),
+  45 (K ✓, C ✗), 47 (K ✓, C ✗). Kupiec + Christoffersen LR sum 38.2 (VAE-VIX alone 34.8,
+  HS+VAE-monthly 36.2). 99% ES vs loss on violation days: 0.68%/0.67%, 1.31%/1.49%, 2.12%/2.42%.
+- **Checks:** historical sim. rows identical to E6, VAE-VIX rows identical to E8; the blend equals
+  0.5 x HS + 0.5 x VAE-VIX exactly.
+- **Conclusion:** like the first blend, good 99% counts but 95% violations that cluster.
+
+## E14 · VAE-vol120 on validation (one attempt) · 2026-11-22
+- **What:** VAE-monthly plus log volatility over 120 days per asset (14 condition features: one
+  per asset, so 14 and not 13 as written in amendment 1; 120 days of history). Written in
+  amendment 1 before the run; one attempt, nothing adjusted.
+- **Commit:** `6b260f5`. **Outputs:** `results/E14_val_vol120/realism/` (`vae_realism.csv`,
+  `realism_criteria.csv`, two PNGs) and `results/E14_val_vol120/backtest/`.
+- **Realism (trained on 2004-2015): 6/6 passed.** Weights checksum `dbf9720d98e1`. Worst simulated
+  S&P day 44.9% (E6 reference 45.8%, VAE-longvol 57.7%); 6 of 20 paths go beyond the real maximum
+  of 11.6%. Outside the band (not a criterion): S&P ACF of |r| at lag 10 (0.16 [0.05, 0.29] vs
+  real 0.32), i.e. weaker volatility clustering, as for the other variants.
+- **Validation:**
+
+  | Model | 99% 20/80 | 99% 50/50 | 99% 80/20 | 95% 20/80 | 95% 50/50 | 95% 80/20 | Sum of K + C LR |
+  |---|---|---|---|---|---|---|---|
+  | VAE-monthly (E6) | 7 (K ✓, C ✓) | 12 (K ✓, C ✓) | 13 (K ✓, C ✓) | 48 (K ✓, C ✗) | 44 (K ✓, C ✗) | 43 (K ✓, C ✗) | 31.3 |
+  | **VAE-vol120** | 9 (K ✓, C ✓) | 15 (K ✗, C ✓) | 13 (K ✓, C ✓) | 52 (K ✗, C ✗) | 46 (K ✓, C ✗) | 45 (K ✓, C ✗) | 41.2 |
+
+- **99% ES vs loss on violation days:** 0.61%/0.58% (20/80), 1.16%/1.16% (50/50), 1.89%/2.07% (80/20).
+- **Checks:** VAE-monthly rows identical to E6; 38 retrainings each, the first VAE-vol120 training
+  equals the realism model (`dbf9720d98e1`); 80 VAE-vol120 forecasts had clipped inputs (VAE-monthly 58).
+- **Conclusion:** passes realism, so by amendment 1 it goes to the test run, but on validation it
+  is the weakest VAE variant (slightly lower VaR, more violations at both levels).
+
+## E15 · Combined validation table (E6-E14) · 2026-11-22
+- **What:** E12's table with E13 and E14 added (`python -m src.collect_results --experiment
+  E15_val_summary`). No main model is picked: by amendment 1 it is chosen on the test period.
+  Shared rows were checked identical to E6.
+- **Commit:** `6b260f5`. **Outputs:** `results/E15_val_summary/validation_table.csv`,
+  `validation_overview.csv`.
+- **Validation 2016-2018 (expected 7.5 at 99%, 37.7 at 95%):**
+
+  | Exp. | Model | Realism | 99% 20/80 | 99% 50/50 | 99% 80/20 | 95% 20/80 | 95% 50/50 | 95% 80/20 | 99% ES / loss (50/50) | K + C LR |
+  |---|---|---|---|---|---|---|---|---|---|---|
+  | E6 | Historical sim. | - | 7 (K ✓, C ✗) | 12 (K ✓, C ✓) | 13 (K ✓, C ✓) | 48 (K ✓, C ✗) | 46 (K ✓, C ✗) | 45 (K ✓, C ✗) | 1.49% / 1.45% | 52.6 |
+  | E6 | Normal | - | 16 (K ✗, C ✗) | 26 (K ✗, C ✗) | 27 (K ✗, C ✗) | 52 (K ✗, C ✗) | 45 (K ✓, C ✗) | 45 (K ✓, C ✗) | 1.02% / 1.18% | 146.2 |
+  | E6 | GARCH-normal | - | 11 (K ✓, C ✓) | 19 (K ✗, C ✓) | 15 (K ✗, C ✓) | 46 (K ✓, C ✗) | 36 (K ✓, C ✓) | 37 (K ✓, C ✓) | 0.96% / 1.12% | 35.9 |
+  | E6 | GARCH-t | - | 10 (K ✓, C ✓) | 11 (K ✓, C ✓) | 11 (K ✓, C ✓) | 49 (K ✓, C ✗) | 36 (K ✓, C ✓) | 38 (K ✓, C ✓) | 1.18% / 1.14% | 24.2 |
+  | E6 | VAE-monthly | 6/6 | 7 (K ✓, C ✓) | 12 (K ✓, C ✓) | 13 (K ✓, C ✓) | 48 (K ✓, C ✗) | 44 (K ✓, C ✗) | 43 (K ✓, C ✗) | 1.19% / 1.30% | 31.3 |
+  | E7 | HS+VAE-monthly | no new VAE | 6 (K ✓, C ✓) | 9 (K ✓, C ✓) | 9 (K ✓, C ✓) | 50 (K ✗, C ✗) | 45 (K ✓, C ✗) | 44 (K ✓, C ✗) | 1.34% / 1.52% | 36.2 |
+  | E8 | VAE-VIX | 6/6 | 8 (K ✓, C ✓) | 11 (K ✓, C ✓) | 10 (K ✓, C ✓) | 51 (K ✗, C ✗) | 49 (K ✓, C ✓) | 49 (K ✓, C ✗) | 1.13% / 1.17% | 34.8 |
+  | E13 | HS+VAE-VIX | no new VAE | 7 (K ✓, C ✓) | 10 (K ✓, C ✓) | 10 (K ✓, C ✓) | 51 (K ✗, C ✗) | 45 (K ✓, C ✗) | 47 (K ✓, C ✗) | 1.31% / 1.49% | 38.2 |
+  | E14 | VAE-vol120 | 6/6 | 9 (K ✓, C ✓) | 15 (K ✗, C ✓) | 13 (K ✓, C ✓) | 52 (K ✗, C ✗) | 46 (K ✓, C ✗) | 45 (K ✓, C ✗) | 1.16% / 1.16% | 41.2 |
+  | E9 | VAE-longvol | 5/6, failed | - | - | - | - | - | - | - | - |
+  | E10 | VAE-VIX-longvol | not run | - | - | - | - | - | - | - | - |
+  | E11 | HS+VAE-VIX-longvol | not run | - | - | - | - | - | - | - | - |
+
+- **Goes to the test run (amendment 1, point 5):** the four baselines, VAE-monthly, VAE-VIX,
+  VAE-vol120, HS+VAE-monthly and HS+VAE-VIX (w = 0.5), plus w = 0.25 and 0.75 for both blends as
+  a sensitivity analysis. The main model is chosen there. **Status: waits for the user's go-ahead.**

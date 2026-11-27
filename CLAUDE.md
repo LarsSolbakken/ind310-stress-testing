@@ -36,9 +36,10 @@ with the Kupiec test, and do CVaR portfolio optimization.
 - Log every experiment in RESULTS.md (date, what, key settings, commit, output files, main
   numbers), including failures. Commit the code before running, so the entry can cite the commit.
 - The phase 2 plan (variants, fixed blend weight w = 0.5) is pre-registered in RESULTS.md, with
-  amendments 1-4; follow the latest. No main model (amendment 3); the report's main text shows 8
+  amendments 1-5; follow the latest. No main model (amendment 3); the report's main text shows 8
   models (HS, Normal, GARCH-normal, GARCH-t, VAE-frozen, VAE-monthly, VAE-yearly, HS+VAE-monthly;
-  amendment 4), the rest goes to an appendix; all 8 run once on the holdout, after the go-ahead.
+  amendment 4), plus the control HS+GARCH-t (amendment 5); the rest goes to an appendix; all 8 and
+  the control run once on the holdout, after the go-ahead.
   A variant that fails the realism check is not a main result.
 
 ## Layout

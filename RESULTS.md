@@ -13,13 +13,15 @@ What applies now, after amendments 1-4 (history and reasons: "Phase 2 plan" and 
 3. **Main text, 8 models, compared directly and alike (no main model; amendment 3):** historical
    sim., Normal, GARCH-normal, GARCH-t, VAE-frozen, VAE-monthly, VAE-yearly and HS+VAE-monthly
    (w = 0.5). All VAEs use the design that passed the realism check on 2004-2018 (E17, 6/6).
+   Plus **HS+GARCH-t (w = 0.5) as a control** in the main table (amendment 5, added after E16 was
+   seen): it tests whether HS+VAE-monthly's gain comes from the VAE or from mixing a fast and a slow model.
 4. **Appendix:** VAE-VIX and VAE-vol120 (failed the realism check on 2004-2018, E17), HS+VAE-VIX
    (its VAE failed), the w = 0.25 / 0.75 sensitivity of the blends, and VAE-longvol (failed the
    realism check on 2004-2015, E9; never backtested).
 5. **Realism rule:** a VAE variant that fails the realism check (6 criteria fixed in advance) is not
    a main result; nothing is adjusted to make a variant pass, and failures are reported.
-6. **Holdout:** the 8 main-text models are run once on the holdout, after the user's go-ahead
-   (amendment 4); nothing is tuned after the test or the holdout run.
+6. **Holdout:** the 8 main-text models and the HS+GARCH-t control are run once on the holdout, after
+   the user's go-ahead (amendments 4-5); nothing is tuned after the test or the holdout run.
 7. **Results are never overwritten or deleted;** every experiment has its own folder and an entry
    below.
 
@@ -55,6 +57,7 @@ clustering); ✓ = pass, ✗ = reject at the 5% level.
 | E15 | 2026-11-22 | Combined validation table (E6-E14) | validation results only | `6b260f5` | no main model picked (amendment 1) |
 | E16 | 2026-11-22 | Test run: 15 models (amendments 1-2) | test 2019-2024 | `7063020` | no main-text model passes Kupiec at 99% except HS (C ✗) and HS+VAE-monthly (C ✗ for 2 of 3) |
 | E17 | 2026-11-27 | Realism check on 2004-2018: VAE-monthly design, VAE-VIX, VAE-vol120 | train 2004-2018 | `be77580` | VAE-monthly design 6/6; **VAE-VIX 5/6 and VAE-vol120 5/6 (failed)**; VAE-VIX to the appendix (amendment 4) |
+| E18 | 2026-11-27 | Control HS+GARCH-t (w = 0.5), amendment 5 | test 2019-2024 | see entry | planned |
 
 ---
 
@@ -188,6 +191,20 @@ from amendment 3 (HS+VAE-monthly, 18.9); no E16 result for VAE-VIX had been seen
    VAE-vol120 in E17).
 3. **Holdout:** these 8 models are run once on the holdout period later (replacing the 9 of
    amendment 3 point 4), after the user's go-ahead.
+
+### Amendment 5 (2026-11-27, after the E16 results were seen)
+Decided by the user **after seeing the E16 results** (logged 2026-11-27):
+
+1. **HS+GARCH-t (w = 0.5) is added as a control model**: VaR and ES = 0.5 x historical sim. + 0.5 x
+   GARCH-t, the same fixed weight as HS+VAE-monthly. Purpose: test whether HS+VAE-monthly's gain
+   comes from the VAE, or only from combining a fast model (GARCH-t / VAE-monthly react to recent
+   volatility) with a slow one (historical simulation, 500-day window). If HS+GARCH-t does as well,
+   the gain is not evidence for the VAE.
+2. It is a control, not a candidate, and it was chosen after the test results were known, so its
+   test result is not out-of-sample in the same sense as the others; the holdout run is the clean
+   check.
+3. It is run once on the test period (E18), shown in the main table next to the 8 models, and
+   included in the holdout run.
 
 ---
 

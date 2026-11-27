@@ -70,6 +70,12 @@ MODEL_SETS = {
         RollingVAEVaR(refit_every=10**9, name="VAE-frozen"),  # trained once, on data up to the day before the first forecast
         RollingVAEVaR(refit_every=252, name="VAE-yearly"),
     ],
+    # Amendment 5 control: does the blend's gain come from the VAE, or from mixing a fast and a slow model?
+    "control": lambda: [
+        HistoricalSimulation(window=500),
+        GarchVaR(dist="t", window=1000, refit_every=20),
+        BlendVaR(HistoricalSimulation(window=500), GarchVaR(dist="t", window=1000, refit_every=20), 0.5, "HS+GARCH-t"),
+    ],
 }
 
 

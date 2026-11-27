@@ -35,9 +35,10 @@ with the Kupiec test, and do CVaR portfolio optimization.
   folder (`src/experiment.py`); E1-E4 files sit directly in `results/`.
 - Log every experiment in RESULTS.md (date, what, key settings, commit, output files, main
   numbers), including failures. Commit the code before running, so the entry can cite the commit.
-- The phase 2 plan (variants, fixed blend weight w = 0.5, how the main model is chosen) is
-  pre-registered in RESULTS.md, with amendment 1 (main model chosen on the test period, then one
-  holdout run); follow it.
+- The phase 2 plan (variants, fixed blend weight w = 0.5) is pre-registered in RESULTS.md, with
+  amendments 1-3; follow the latest. Amendment 3: no main model; the report's main text shows 9
+  models (HS, Normal, GARCH-normal, GARCH-t, VAE-frozen, VAE-monthly, VAE-yearly, VAE-VIX,
+  HS+VAE-monthly), the rest goes to an appendix; all 9 run once on the holdout, after the go-ahead.
 
 ## Layout
 - `src/` reusable code; `notebooks/` experiments; `results/` figures/tables; RESULTS.md experiment log.

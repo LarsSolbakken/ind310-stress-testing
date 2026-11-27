@@ -30,7 +30,8 @@ clustering); ✓ = pass, ✗ = reject at the 5% level.
 | E13 | 2026-11-22 | HS+VAE-VIX (w = 0.5) | validation 2016-2018 | `6b260f5` | score 38.2; goes to the test run |
 | E14 | 2026-11-22 | VAE-vol120 | train 2004-2015, validation 2016-2018 | `6b260f5` | realism 6/6; score 41.2 (worst VAE on validation); goes to the test run |
 | E15 | 2026-11-22 | Combined validation table (E6-E14) | validation results only | `6b260f5` | no main model picked (amendment 1) |
-| E16 | 2026-11-22 | Test run: all candidates, comparisons and baselines; main model | test 2019-2024 | see entry | planned (amendments 1-2) |
+| E16 | 2026-11-22 | Test run: 15 models (amendments 1-2) | test 2019-2024 | `7063020` | run; not yet logged (see amendment 3) |
+| E17 | 2026-11-27 | Realism check on 2004-2018: VAE-monthly design, VAE-VIX, VAE-vol120 | train 2004-2018 | see entry | planned (amendment 3) |
 
 ---
 
@@ -124,6 +125,30 @@ Decided by the user before the test run:
    HS+VAE-monthly and HS+VAE-VIX (`CANDIDATES` in `src/pick_main.py`, committed before the run).
 4. The test run is E16 (`--models test`, one run, all 15 models and 3 portfolios); the holdout is
    not run yet.
+
+### Amendment 3 (2026-11-27, after the E16 run, before its results were logged or discussed)
+**Timing, stated plainly:** E16 was run on 2026-11-22 and `src/pick_main.py` was applied. The
+assistant's message to the user named the model the rule picked (HS+VAE-monthly, score 18.9); no
+other E16 number was shown to the user before this amendment, and E16 is not yet logged here. So
+this amendment is not blind to that one result.
+
+1. **The main-model concept is dropped; amendment 1 point 1 lapses** (and amendment 2 point 3).
+   Reason: the report shows fewer models, and all of them are compared directly and alike. The
+   output of `pick_main` (`results/E16_test/main_model/`) is kept, as all results are, but is not
+   used to name a main model.
+2. **The report's main text shows 9 models:** historical sim., Normal, GARCH-normal, GARCH-t,
+   VAE-frozen, VAE-monthly, VAE-yearly, VAE-VIX and HS+VAE-monthly (w = 0.5). The rest is reported
+   in an appendix: VAE-vol120, HS+VAE-VIX, the w = 0.25 / 0.75 sensitivity, and that VAE-longvol
+   failed the realism check. (This selection was made after the line above had been seen.)
+3. **Realism check on `^SP500TR` with training and comparison on 2004-2018, as in E3 (E17)**, for
+   the VAE-monthly design (which covers VAE-frozen, VAE-monthly and VAE-yearly: their first
+   training is the same model) and for VAE-VIX and VAE-vol120. Reason: the models used from the
+   start of the test period are trained on 2004-2018 and have not been checked on the new data
+   (E6, E8 and E14 trained on 2004-2015). Same 6 criteria, reported whatever the outcome; nothing
+   in E16 is re-run, changed or removed because of it.
+4. **Holdout:** all 9 main-text models are run once on the holdout period (2025-01-01 up to the
+   latest available day), replacing the holdout list of amendment 1 point 2. Not yet: it waits
+   for the user's go-ahead.
 
 ---
 

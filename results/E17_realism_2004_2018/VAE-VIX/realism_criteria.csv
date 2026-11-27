@@ -1,0 +1,7 @@
+criterion,passed
+Fat tails: simulated excess kurtosis > 3 for both assets,True
+Fat tails: real 1% and 99% quantiles inside the simulated 5-95% band,False
+Clustering: simulated ACF of |r| at lags 1 and 10 > 0.1 (SP500),True
+Correlation: simulated stock-bond correlation < 0 and real value inside the band,True
+Correlation varies: simulated rolling-correlation spread >= half the real spread,True
+Stable: no NaN or exploding paths (all |r| < 50%),True

@@ -31,7 +31,7 @@ clustering); ✓ = pass, ✗ = reject at the 5% level.
 | E14 | 2026-11-22 | VAE-vol120 | train 2004-2015, validation 2016-2018 | `6b260f5` | realism 6/6; score 41.2 (worst VAE on validation); goes to the test run |
 | E15 | 2026-11-22 | Combined validation table (E6-E14) | validation results only | `6b260f5` | no main model picked (amendment 1) |
 | E16 | 2026-11-22 | Test run: 15 models (amendments 1-2) | test 2019-2024 | `7063020` | run; not yet logged (see amendment 3) |
-| E17 | 2026-11-27 | Realism check on 2004-2018: VAE-monthly design, VAE-VIX, VAE-vol120 | train 2004-2018 | see entry | planned (amendment 3) |
+| E17 | 2026-11-27 | Realism check on 2004-2018: VAE-monthly design, VAE-VIX, VAE-vol120 | train 2004-2018 | `be77580` | VAE-monthly design 6/6; **VAE-VIX 5/6 and VAE-vol120 5/6 (failed)** |
 
 ---
 
@@ -530,3 +530,31 @@ this amendment is not blind to that one result.
 - **Goes to the test run (amendment 1, point 5):** the four baselines, VAE-monthly, VAE-VIX,
   VAE-vol120, HS+VAE-monthly and HS+VAE-VIX (w = 0.5), plus w = 0.25 and 0.75 for both blends as
   a sensitivity analysis. The main model is chosen there. **Status: waits for the user's go-ahead.**
+
+## E17 · Realism check on 2004-2018 (^SP500TR) · 2026-11-27
+- **What:** amendment 3 point 3: the realism check of E3 (train on 2004-2018, compare with real
+  2004-2018 returns, same 6 criteria, 20 paths, seed 42) on the new data, for the models used at
+  the start of the test period. Written and committed (`be77580`) before the run; reported
+  whatever the outcome; nothing in E16 was re-run or changed.
+- **Commit:** `be77580`. **Outputs:** `results/E17_realism_2004_2018/<VAE-monthly|VAE-VIX|VAE-vol120>/`
+  (`vae_realism.csv`, `realism_criteria.csv`, `vae_realism_stylized.png`, `vae_realism_conditional.png`).
+- **Same models as in the test run:** each realism model has the same weights checksum as that
+  variant's first training in E16 (data up to 2018-12-31): VAE-monthly design `3665cf052ee4` (also
+  the first, and for VAE-frozen the only, training of VAE-frozen and VAE-yearly), VAE-VIX
+  `f2c8bca6f60c`, VAE-vol120 `6fb95fe99411`.
+- **Results:**
+
+  | Design | Criteria | Failed criterion | Worst simulated S&P day |
+  |---|---|---|---|
+  | VAE-monthly design (VAE-frozen, VAE-monthly, VAE-yearly) | **6/6** | none | 43.6% |
+  | VAE-VIX | **5/6, failed** | fat tails: the real S&P 1% and 99% quantiles (-3.42%, 3.19%) lie outside the simulated 5-95% bands ([-3.23, -2.58] and [2.66, 3.10]) | 35.2% |
+  | VAE-vol120 | **5/6, failed** | correlation: the real stock-bond correlation (-0.135) lies just outside the simulated band ([-0.302, -0.141]); simulated too negative (median -0.247) | 35.2% |
+
+- **Notes:** VAE-VIX passed on 2004-2015 (E8) but not on 2004-2018. Conditioning on the real VIX
+  path makes its simulated bands narrow (S&P std 0.95-1.16% vs real 1.16%), and its simulated
+  quantiles are too light for S&P, so the narrow band misses the real value; this goes against the
+  expectation in the phase 2 plan that real VIX makes the check easier. VAE-vol120's failure is
+  marginal (the real value is 0.006 outside the band). As in E3 and E6, all three overshoot the
+  real maximum S&P day (11.6%) in some paths, and bond skew and kurtosis are not reproduced.
+- **Consequence:** reported only, as amendment 3 says. VAE-VIX is one of the 9 main-text models and
+  VAE-vol120 is in the appendix; whether this changes how they are presented is the user's decision.

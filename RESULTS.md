@@ -1,5 +1,28 @@
 # Results log
 
+## Gjeldende plan (endelig) / current plan (final)
+What applies now, after amendments 1-4 (history and reasons: "Phase 2 plan" and its amendments below).
+
+1. **Data:** daily simple returns of the S&P 500 total return index (`^SP500TR`) and AGG; VIX
+   (`^VIX`) only as a condition in the appendix variants. Every reported number uses these data
+   (phase 1, E1-E5 with `^GSPC`, is history only).
+2. **Periods:** development fit on 2004-2015, validation 2016-2018; test 2019-2024, run once (E16);
+   final holdout 2025-01-01 up to the latest available day. Every forecast uses only data known on
+   the day before. Portfolios 20/80, 50/50, 80/20; 1-day VaR and ES at 99% and 95%; violations,
+   Kupiec, Christoffersen and ES vs the realised average loss.
+3. **Main text, 8 models, compared directly and alike (no main model; amendment 3):** historical
+   sim., Normal, GARCH-normal, GARCH-t, VAE-frozen, VAE-monthly, VAE-yearly and HS+VAE-monthly
+   (w = 0.5). All VAEs use the design that passed the realism check on 2004-2018 (E17, 6/6).
+4. **Appendix:** VAE-VIX and VAE-vol120 (failed the realism check on 2004-2018, E17), HS+VAE-VIX
+   (its VAE failed), the w = 0.25 / 0.75 sensitivity of the blends, and VAE-longvol (failed the
+   realism check on 2004-2015, E9; never backtested).
+5. **Realism rule:** a VAE variant that fails the realism check (6 criteria fixed in advance) is not
+   a main result; nothing is adjusted to make a variant pass, and failures are reported.
+6. **Holdout:** the 8 main-text models are run once on the holdout, after the user's go-ahead
+   (amendment 4); nothing is tuned after the test or the holdout run.
+7. **Results are never overwritten or deleted;** every experiment has its own folder and an entry
+   below.
+
 One entry per experiment, oldest first. Each entry has the date, what was done, the key settings,
 the commit of the code that produced it, the output files and the main numbers. All results are
 kept, including the ones that did not work; files are never overwritten (from E5 on, each
@@ -30,7 +53,7 @@ clustering); ✓ = pass, ✗ = reject at the 5% level.
 | E13 | 2026-11-22 | HS+VAE-VIX (w = 0.5) | validation 2016-2018 | `6b260f5` | score 38.2; goes to the test run |
 | E14 | 2026-11-22 | VAE-vol120 | train 2004-2015, validation 2016-2018 | `6b260f5` | realism 6/6; score 41.2 (worst VAE on validation); goes to the test run |
 | E15 | 2026-11-22 | Combined validation table (E6-E14) | validation results only | `6b260f5` | no main model picked (amendment 1) |
-| E16 | 2026-11-22 | Test run: 15 models (amendments 1-2) | test 2019-2024 | `7063020` | run; not yet logged (see amendment 3) |
+| E16 | 2026-11-22 | Test run: 15 models (amendments 1-2) | test 2019-2024 | `7063020` | no main-text model passes Kupiec at 99% except HS (C ✗) and HS+VAE-monthly (C ✗ for 2 of 3) |
 | E17 | 2026-11-27 | Realism check on 2004-2018: VAE-monthly design, VAE-VIX, VAE-vol120 | train 2004-2018 | `be77580` | VAE-monthly design 6/6; **VAE-VIX 5/6 and VAE-vol120 5/6 (failed)**; VAE-VIX to the appendix (amendment 4) |
 
 ---
@@ -575,3 +598,86 @@ from amendment 3 (HS+VAE-monthly, 18.9); no E16 result for VAE-VIX had been seen
 - **Consequence:** reported only, as amendment 3 says. VAE-VIX is one of the 9 main-text models and
   VAE-vol120 is in the appendix; whether this changes how they are presented is the user's decision.
   Decided in amendment 4: VAE-VIX moves to the appendix; the main text has 8 models.
+
+## E16 · Test run 2019-2024 (one run, ^SP500TR) · 2026-11-22, logged 2026-11-27
+- **What:** the one test run of phase 2: 15 models through the same backtest (amendments 1-2).
+  Logged after amendments 3-4, which set the report's 8 main-text models; the other 7 are the
+  appendix. The run's main-model output (`results/E16_test/main_model/`, HS+VAE-monthly with 18.9;
+  `src/pick_main.py`) is kept but no longer used (amendment 3).
+- **Commit:** `7063020` (code, model set and amendment 2 committed before the run).
+- **Outputs:** `results/E16_test/backtest/` (`var_backtest_<portfolio>.csv`, `var_forecasts_<portfolio>.csv`,
+  `var_backtest_<portfolio>_<99|95>.png` with 15 panels, `vae_fits.csv`, `vae_clipped_days.csv`);
+  `results/E16_test/main_model/` (`test_table.csv`, `test_overview.csv`, `main_model.csv`).
+- **Settings:** test 2019-01-02 to 2024-12-31, 1,510 days (expected 15.1 violations at 99%, 75.5
+  at 95%); history from 2004; VAEs as in phase 2 (77 epochs, seed 42, 10,000 scenarios); VAE-monthly,
+  VAE-VIX, VAE-vol120 retrained every 20 days (76 trainings each), VAE-yearly every 252 (6),
+  VAE-frozen once (data up to 2018-12-31).
+- **Main text, 99% (violations; K = Kupiec, C = Christoffersen):**
+
+  | Model | 20/80 | 50/50 | 80/20 |
+  |---|---|---|---|
+  | Historical sim. | 20 (K ✓, C ✗) | 20 (K ✓, C ✗) | 21 (K ✓, C ✗) |
+  | Normal | 29 (K ✗, C ✗) | 31 (K ✗, C ✗) | 33 (K ✗, C ✗) |
+  | GARCH-normal | 39 (K ✗, C ✓) | 35 (K ✗, C ✓) | 34 (K ✗, C ✓) |
+  | GARCH-t | 32 (K ✗, C ✓) | 29 (K ✗, C ✓) | 25 (K ✗, C ✓) |
+  | VAE-frozen | 36 (K ✗, C ✓) | 29 (K ✗, C ✓) | 33 (K ✗, C ✓) |
+  | VAE-monthly | 28 (K ✗, C ✓) | 24 (K ✗ p=0.034, C ✓) | 28 (K ✗, C ✓) |
+  | VAE-yearly | 29 (K ✗, C ✓) | 26 (K ✗, C ✓) | 29 (K ✗, C ✓) |
+  | **HS+VAE-monthly** | **15 (K ✓, C ✗ p=0.007)** | **17 (K ✓, C ✗ p=0.013)** | **17 (K ✓, C ✓)** |
+
+- **Main text, 95% (expected 75.5):**
+
+  | Model | 20/80 | 50/50 | 80/20 |
+  |---|---|---|---|
+  | Historical sim. | 81 (K ✓, C ✗) | 70 (K ✓, C ✓) | 64 (K ✓, C ✓) |
+  | Normal | 64 (K ✓, C ✗) | 63 (K ✓, C ✓) | 62 (K ✓, C ✓) |
+  | GARCH-normal | 98 (K ✗, C ✓) | 97 (K ✗, C ✓) | 104 (K ✗, C ✓) |
+  | GARCH-t | 104 (K ✗, C ✓) | 102 (K ✗, C ✓) | 119 (K ✗, C ✓) |
+  | VAE-frozen | 120 (K ✗, C ✓) | 102 (K ✗, C ✓) | 97 (K ✗, C ✓) |
+  | VAE-monthly | 105 (K ✗, C ✓) | 101 (K ✗, C ✓) | 98 (K ✗, C ✓) |
+  | VAE-yearly | 111 (K ✗, C ✓) | 100 (K ✗, C ✓) | 98 (K ✗, C ✓) |
+  | **HS+VAE-monthly** | **85 (K ✓, C ✓)** | **76 (K ✓, C ✓)** | **71 (K ✓, C ✓)** |
+
+- **Main text, average ES vs average realised loss on violation days (99%; 95%):**
+
+  | Model | 99% 20/80 | 99% 50/50 | 99% 80/20 | 95% 20/80 | 95% 50/50 | 95% 80/20 |
+  |---|---|---|---|---|---|---|
+  | Historical sim. | 1.71 / 1.58 | 2.87 / 2.68 | 4.17 / 3.83 | 0.91 / 0.93 | 1.64 / 1.68 | 2.49 / 2.60 |
+  | Normal | 1.07 / 1.36 | 1.77 / 2.19 | 2.66 / 3.27 | 0.82 / 1.03 | 1.37 / 1.70 | 2.05 / 2.60 |
+  | GARCH-normal | 0.94 / 1.00 | 1.50 / 1.61 | 2.23 / 2.23 | 0.72 / 0.79 | 1.15 / 1.17 | 1.71 / 1.71 |
+  | GARCH-t | 1.10 / 1.11 | 1.90 / 1.69 | 2.88 / 2.24 | 0.75 / 0.78 | 1.25 / 1.18 | 1.87 / 1.72 |
+  | VAE-frozen | 1.10 / 1.09 | 1.87 / 1.70 | 2.90 / 2.47 | 0.72 / 0.75 | 1.23 / 1.26 | 1.91 / 1.89 |
+  | VAE-monthly | 1.16 / 1.16 | 1.88 / 1.97 | 2.86 / 2.58 | 0.76 / 0.79 | 1.24 / 1.25 | 1.89 / 1.89 |
+  | VAE-yearly | 1.14 / 1.20 | 1.88 / 1.96 | 2.88 / 2.59 | 0.75 / 0.78 | 1.24 / 1.26 | 1.90 / 1.90 |
+  | HS+VAE-monthly | 1.43 / 1.78 | 2.38 / 2.52 | 3.52 / 3.71 | 0.84 / 0.90 | 1.44 / 1.57 | 2.19 / 2.35 |
+
+  (percent; ES first, then the average loss on the days the VaR was violated)
+- **Kupiec + Christoffersen LR, summed over 3 portfolios x 2 levels (lower = closer to correct
+  coverage and no clustering):** HS+VAE-monthly 18.9, VAE-monthly 55.0, historical sim. 58.8,
+  VAE-yearly 65.2, GARCH-t 79.5, Normal 84.1, VAE-frozen 87.4, GARCH-normal 97.8.
+- **99% violations per year, 50/50, 2019-2024:** historical sim. 0/11/0/7/0/2; GARCH-t 3/7/7/4/2/6;
+  VAE-frozen 3/9/7/4/2/4; VAE-monthly 3/9/6/2/0/4; VAE-yearly 3/9/6/4/0/4; HS+VAE-monthly 3/8/0/3/0/3.
+- **Appendix models** (99% violations 20/80, 50/50, 80/20; 95%; LR sum): VAE-VIX 27, 22, 19; 103, 88,
+  84; 36.1. VAE-vol120 25, 27, 29; 117, 98, 99; 64.2. HS+VAE-VIX 14, 17, 16; 85, 70, 68; 28.7.
+  Sensitivity: HS+VAE-monthly w = 0.25: 19, 18, 17; 94, 81, 78; 15.2 and w = 0.75: 16, 19, 19;
+  84, 73, 68; 33.3. HS+VAE-VIX w = 0.25: 19, 17, 17; 90, 76, 70; 22.4 and w = 0.75: 15, 18, 18;
+  83, 71, 65; 37.7. Full tables in `results/E16_test/main_model/test_overview.csv`.
+- **Checks:** 1,510 forecast days per model and portfolio; the first training of VAE-monthly,
+  VAE-yearly and VAE-frozen is the same model (`3665cf052ee4`, = E17), so their first 20 forecasts
+  are identical; VAE-VIX `f2c8bca6f60c` and VAE-vol120 `6fb95fe99411` also equal E17; every blend
+  equals w x HS + (1 - w) x VAE (largest difference 3e-17). Clipped inputs: VAE-frozen 122,
+  VAE-yearly 90, VAE-monthly 52, VAE-VIX 52, VAE-vol120 52 forecasts. The three 52s are the same
+  days (March-April 2020, May-June 2021, October-December 2022); an independent recount
+  (retraining at every logged date) confirmed 52 for VAE-VIX and VAE-vol120: their extra features
+  (VIX, 120-day volatility) were out of range on some days, but only on days already clipped by the
+  shared features. Run time 75 min wall clock (12 min CPU).
+- **Compared with phase 1 (`^GSPC`, E5), 99% 20/80, 50/50, 80/20:** baselines nearly unchanged
+  (GARCH-normal 50/50 35 vs 34, the rest identical); VAE-frozen 36/29/33 vs 36/30/32, VAE-monthly
+  28/24/28 vs 29/25/29, VAE-yearly 29/26/29 vs 30/26/29.
+- **Conclusion:** among the 8 main-text models, HS+VAE-monthly is the only one with the right number
+  of violations at both levels for all three portfolios (Kupiec ✓ everywhere), but at 99% its
+  violations cluster for 20/80 and 50/50 (Christoffersen ✗), as historical simulation's do, and its
+  99% ES is below the average realised loss (e.g. 2.38% vs 2.52% for 50/50). The three pure VAEs
+  behave like GARCH-t: violations spread out (Christoffersen ✓) but too many (Kupiec ✗ at both
+  levels); retraining (monthly, yearly) gives fewer violations than frozen. Historical simulation
+  passes Kupiec at 99% with clustered violations (11 of 20 in 2020 for 50/50).

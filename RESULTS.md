@@ -31,7 +31,7 @@ clustering); ✓ = pass, ✗ = reject at the 5% level.
 | E14 | 2026-11-22 | VAE-vol120 | train 2004-2015, validation 2016-2018 | `6b260f5` | realism 6/6; score 41.2 (worst VAE on validation); goes to the test run |
 | E15 | 2026-11-22 | Combined validation table (E6-E14) | validation results only | `6b260f5` | no main model picked (amendment 1) |
 | E16 | 2026-11-22 | Test run: 15 models (amendments 1-2) | test 2019-2024 | `7063020` | run; not yet logged (see amendment 3) |
-| E17 | 2026-11-27 | Realism check on 2004-2018: VAE-monthly design, VAE-VIX, VAE-vol120 | train 2004-2018 | `be77580` | VAE-monthly design 6/6; **VAE-VIX 5/6 and VAE-vol120 5/6 (failed)** |
+| E17 | 2026-11-27 | Realism check on 2004-2018: VAE-monthly design, VAE-VIX, VAE-vol120 | train 2004-2018 | `be77580` | VAE-monthly design 6/6; **VAE-VIX 5/6 and VAE-vol120 5/6 (failed)**; VAE-VIX to the appendix (amendment 4) |
 
 ---
 
@@ -149,6 +149,22 @@ this amendment is not blind to that one result.
 4. **Holdout:** all 9 main-text models are run once on the holdout period (2025-01-01 up to the
    latest available day), replacing the holdout list of amendment 1 point 2. Not yet: it waits
    for the user's go-ahead.
+
+### Amendment 4 (2026-11-27, after E17, before any E16 result for VAE-VIX was seen)
+Decided by the user after E17. The only E16 number shown to the user so far is the main-model line
+from amendment 3 (HS+VAE-monthly, 18.9); no E16 result for VAE-VIX had been seen.
+
+1. **VAE-VIX moves to the appendix**, because it fails the realism check on 2004-2018 (E17, 5/6:
+   the S&P 1% and 99% quantiles). This is the same rule as for VAE-longvol (a variant that fails
+   the realism check is not a main result). VAE-vol120, which also failed in E17, was already in
+   the appendix.
+2. **The report's main text shows 8 models:** historical sim., Normal, GARCH-normal, GARCH-t,
+   VAE-frozen, VAE-monthly, VAE-yearly and HS+VAE-monthly (w = 0.5). All three VAE models and the
+   blend's VAE use the design that passed E17 (6/6). Appendix: VAE-VIX, VAE-vol120, HS+VAE-VIX,
+   the w = 0.25 / 0.75 sensitivity, and the realism failures (VAE-longvol in E9, VAE-VIX and
+   VAE-vol120 in E17).
+3. **Holdout:** these 8 models are run once on the holdout period later (replacing the 9 of
+   amendment 3 point 4), after the user's go-ahead.
 
 ---
 
@@ -558,3 +574,4 @@ this amendment is not blind to that one result.
   real maximum S&P day (11.6%) in some paths, and bond skew and kurtosis are not reproduced.
 - **Consequence:** reported only, as amendment 3 says. VAE-VIX is one of the 9 main-text models and
   VAE-vol120 is in the appendix; whether this changes how they are presented is the user's decision.
+  Decided in amendment 4: VAE-VIX moves to the appendix; the main text has 8 models.

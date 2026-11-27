@@ -57,7 +57,7 @@ clustering); ✓ = pass, ✗ = reject at the 5% level.
 | E15 | 2026-11-22 | Combined validation table (E6-E14) | validation results only | `6b260f5` | no main model picked (amendment 1) |
 | E16 | 2026-11-22 | Test run: 15 models (amendments 1-2) | test 2019-2024 | `7063020` | no main-text model passes Kupiec at 99% except HS (C ✗) and HS+VAE-monthly (C ✗ for 2 of 3) |
 | E17 | 2026-11-27 | Realism check on 2004-2018: VAE-monthly design, VAE-VIX, VAE-vol120 | train 2004-2018 | `be77580` | VAE-monthly design 6/6; **VAE-VIX 5/6 and VAE-vol120 5/6 (failed)**; VAE-VIX to the appendix (amendment 4) |
-| E18 | 2026-11-27 | Control HS+GARCH-t (w = 0.5), amendment 5 | test 2019-2024 | see entry | planned |
+| E18 | 2026-11-27 | Control HS+GARCH-t (w = 0.5), amendment 5 | test 2019-2024 | `727074e` | control does as well as HS+VAE-monthly or better: the blend's gain is not evidence for the VAE |
 
 ---
 
@@ -698,3 +698,41 @@ Decided by the user **after seeing the E16 results** (logged 2026-11-27):
   behave like GARCH-t: violations spread out (Christoffersen ✓) but too many (Kupiec ✗ at both
   levels); retraining (monthly, yearly) gives fewer violations than frozen. Historical simulation
   passes Kupiec at 99% with clustered violations (11 of 20 in 2020 for 50/50).
+- **Added later:** the control HS+GARCH-t (amendment 5) is in E18, with the main table of all 8
+  main-text models plus the control.
+
+## E18 · Control HS+GARCH-t on the test period · 2026-11-27
+- **What:** amendment 5: VaR and ES = 0.5 x historical sim. + 0.5 x GARCH-t, run once on the test
+  period with the same backtest, to see whether HS+VAE-monthly's gain comes from the VAE or from
+  mixing a fast and a slow model. Added after the E16 results were seen; a control, not a candidate.
+- **Commit:** `727074e` (amendment 5 and the `control` model set committed before the run).
+- **Outputs:** `results/E18_test_control/backtest/` (same files as E16; models historical sim.,
+  GARCH-t and HS+GARCH-t).
+- **Checks:** the historical sim. and GARCH-t rows are identical to E16 (daily forecasts, all
+  portfolios); the blend equals 0.5 x HS + 0.5 x GARCH-t exactly. Run time 18 s.
+- **Main table, test 2019-2024 (1,510 days; expected 15.1 at 99%, 75.5 at 95%):**
+
+  | Model | 99% 20/80 | 99% 50/50 | 99% 80/20 | 95% 20/80 | 95% 50/50 | 95% 80/20 | K + C LR (sum of 6) |
+  |---|---|---|---|---|---|---|---|
+  | Historical sim. | 20 (K ✓, C ✗) | 20 (K ✓, C ✗) | 21 (K ✓, C ✗) | 81 (K ✓, C ✗) | 70 (K ✓, C ✓) | 64 (K ✓, C ✓) | 58.8 |
+  | Normal | 29 (K ✗, C ✗) | 31 (K ✗, C ✗) | 33 (K ✗, C ✗) | 64 (K ✓, C ✗) | 63 (K ✓, C ✓) | 62 (K ✓, C ✓) | 84.1 |
+  | GARCH-normal | 39 (K ✗, C ✓) | 35 (K ✗, C ✓) | 34 (K ✗, C ✓) | 98 (K ✗, C ✓) | 97 (K ✗, C ✓) | 104 (K ✗, C ✓) | 97.8 |
+  | GARCH-t | 32 (K ✗, C ✓) | 29 (K ✗, C ✓) | 25 (K ✗, C ✓) | 104 (K ✗, C ✓) | 102 (K ✗, C ✓) | 119 (K ✗, C ✓) | 79.5 |
+  | VAE-frozen | 36 (K ✗, C ✓) | 29 (K ✗, C ✓) | 33 (K ✗, C ✓) | 120 (K ✗, C ✓) | 102 (K ✗, C ✓) | 97 (K ✗, C ✓) | 87.4 |
+  | VAE-monthly | 28 (K ✗, C ✓) | 24 (K ✗, C ✓) | 28 (K ✗, C ✓) | 105 (K ✗, C ✓) | 101 (K ✗, C ✓) | 98 (K ✗, C ✓) | 55.0 |
+  | VAE-yearly | 29 (K ✗, C ✓) | 26 (K ✗, C ✓) | 29 (K ✗, C ✓) | 111 (K ✗, C ✓) | 100 (K ✗, C ✓) | 98 (K ✗, C ✓) | 65.2 |
+  | HS+VAE-monthly | 15 (K ✓, C ✗) | 17 (K ✓, C ✗) | 17 (K ✓, C ✓) | 85 (K ✓, C ✓) | 76 (K ✓, C ✓) | 71 (K ✓, C ✓) | 18.9 |
+  | **HS+GARCH-t (control)** | 20 (K ✓, C ✗) | 14 (K ✓, C ✓) | 17 (K ✓, C ✓) | 80 (K ✓, C ✓) | 77 (K ✓, C ✓) | 71 (K ✓, C ✓) | **14.8** |
+
+- **ES vs average loss on violation days, HS+GARCH-t (percent):** 99%: 1.40 / 1.56 (20/80),
+  2.38 / 2.39 (50/50), 3.53 / 3.70 (80/20); 95%: 0.83 / 0.92, 1.44 / 1.57, 2.18 / 2.39.
+  HS+VAE-monthly 99%: 1.43 / 1.78, 2.38 / 2.52, 3.52 / 3.71.
+- **50/50 at 99%:** violations per year 2019-2024: HS+GARCH-t 2/5/0/4/0/3, HS+VAE-monthly
+  3/8/0/3/0/3; 13 of HS+GARCH-t's 14 violation days are also HS+VAE-monthly violations. The two
+  blends' daily 99% VaR correlate 0.92 (VAE-monthly and GARCH-t themselves: 0.88).
+- **Conclusion:** the control does as well as HS+VAE-monthly or slightly better (Kupiec ✓ in all
+  six cases; Christoffersen ✗ only for 20/80 at 99%, against two for HS+VAE-monthly; score 14.8 vs
+  18.9; ES slightly closer to the realised loss). So the gain of HS+VAE-monthly over its parts
+  comes from combining a slow and a fast model, not from the VAE: replacing the VAE with GARCH-t
+  gives the same or a better result. Caveat: the control was chosen after the test results were
+  seen; the holdout run is the clean check.

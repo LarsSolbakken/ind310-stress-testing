@@ -96,7 +96,10 @@ def summary_table(results, alphas, test_level=0.05):
 # Fixed colour per model family, so a model has the same colour in every figure (palette slots 1-8).
 # The panel titles name each model, so variants of one family can share a colour.
 MODEL_COLORS = {"Historical sim.": "#2a78d6", "Normal": "#eb6834", "GARCH-normal": "#1baf7a",
-                "GARCH-t": "#eda100", "VAE-frozen": "#e87ba4", "VAE-yearly": "#6250d6"}
+                "GARCH-t": "#eda100", "VAE-frozen": "#e87ba4", "VAE-yearly": "#6250d6",
+                # Control (amendment 5): all 8 slots are taken, so it shares aqua with GARCH-normal, which
+                # is not drawn next to it in the report figures; this keeps it apart from HS+VAE-monthly (red).
+                "HS+GARCH-t": "#1baf7a"}
 MONTHLY_VAE_COLOR, BLEND_COLOR = "#008300", "#e34948"  # VAE-monthly and its variants; HS+VAE blends
 
 

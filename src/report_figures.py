@@ -1,6 +1,6 @@
 """Figures for the report, made from saved backtest forecasts (no model is re-run).
 
-  python -m src.report_figures --experiment R1_report_figures
+  python -m src.report_figures --experiment R2_report_figures
 
 Each figure picks models from earlier experiments' var_forecasts_<portfolio>.csv and draws them with
 plot_backtest (same style and fixed model colours as the backtest figures). Results go to a new
@@ -15,7 +15,8 @@ from src.experiment import RESULTS_DIR, experiment_dir
 
 TEST = "E16_test/backtest"
 FIGURES = {  # file name -> what to draw
-    "var_backtest_test_50-50_99.png": dict(
+    # R1 drew var_backtest_test_50-50_99.png (both blends red); from R2 on, HS+GARCH-t has its own colour.
+    "var_backtest_test_50-50_99_v2.png": dict(
         portfolio="50-50", alpha=0.01, period="test 2019-01-02 to 2024-12-31",
         models={"Historical sim.": TEST, "GARCH-t": TEST, "VAE-monthly": TEST, "HS+VAE-monthly": TEST,
                 "HS+GARCH-t": "E18_test_control/backtest"}),

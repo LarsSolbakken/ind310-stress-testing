@@ -869,3 +869,13 @@ after the freeze. Nothing is adjusted after the holdout run, and all results are
   there (check 1 partly). VAE-monthly's ES on violation days is close for 20/80 but too low for the
   stock-heavy portfolios. With 478 days the 99% results are weak evidence either way. No result
   was changed after the run.
+
+## R1 · Report figure: 50/50 at 99% on the test period · 2026-11-29
+- **What:** a backtest figure for the report, drawn from saved forecasts (no model re-run):
+  historical sim., GARCH-t, VAE-monthly, HS+VAE-monthly (from E16) and HS+GARCH-t (from E18), 50/50
+  portfolio, 99% VaR, test period 2019-2024. Same style and fixed model colours as the other
+  backtest figures (the two blends share the blend colour; panel titles name the models).
+- **Commit:** `16f7995` (`src/report_figures.py`; first commit `53e676b` had an f-string syntax
+  error and produced nothing). **Output:** `results/R1_report_figures/var_backtest_test_50-50_99.png`.
+- **Check:** the five sources have identical realised returns; violations in the figure equal the
+  tables: 20, 29, 24, 17, 14 (expected 15.1).

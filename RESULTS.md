@@ -21,7 +21,9 @@ What applies now, after amendments 1-4 (history and reasons: "Phase 2 plan" and 
 5. **Realism rule:** a VAE variant that fails the realism check (6 criteria fixed in advance) is not
    a main result; nothing is adjusted to make a variant pass, and failures are reported.
 6. **Holdout:** the 8 main-text models and the HS+GARCH-t control are run once on the holdout, after
-   the user's go-ahead (amendments 4-5); nothing is tuned after the test or the holdout run.
+   the user's go-ahead (amendments 4-5); nothing is tuned after the test or the holdout run. What it
+   checks, and the rule for judging it (95% level; 99% only for clear deviations; Clopper-Pearson
+   intervals), is in "Holdout checks" below.
 7. **Results are never overwritten or deleted;** every experiment has its own folder and an entry
    below.
 
@@ -58,6 +60,7 @@ clustering); ✓ = pass, ✗ = reject at the 5% level.
 | E16 | 2026-11-22 | Test run: 15 models (amendments 1-2) | test 2019-2024 | `7063020` | no main-text model passes Kupiec at 99% except HS (C ✗) and HS+VAE-monthly (C ✗ for 2 of 3) |
 | E17 | 2026-11-27 | Realism check on 2004-2018: VAE-monthly design, VAE-VIX, VAE-vol120 | train 2004-2018 | `be77580` | VAE-monthly design 6/6; **VAE-VIX 5/6 and VAE-vol120 5/6 (failed)**; VAE-VIX to the appendix (amendment 4) |
 | E18 | 2026-11-27 | Control HS+GARCH-t (w = 0.5), amendment 5 | test 2019-2024 | `727074e` | control does as well as HS+VAE-monthly or better: the blend's gain is not evidence for the VAE |
+| E19 | - | Holdout: 8 main-text models + HS+GARCH-t control | holdout 2025- | - | planned; checks pre-registered, waits for the go-ahead |
 
 ---
 
@@ -205,6 +208,42 @@ Decided by the user **after seeing the E16 results** (logged 2026-11-27):
    check.
 3. It is run once on the test period (E18), shown in the main table next to the 8 models, and
    included in the holdout run.
+
+### Holdout checks (pre-registered 2026-11-29, after the "pre-holdout freeze" commit `dba36fe`, before any holdout data was downloaded)
+The holdout run (E19: the 8 main-text models and the HS+GARCH-t control, 2025-01-01 up to the
+latest available day, run once) checks whether these patterns from the test period (E16, E18) hold:
+
+1. HS+VAE-monthly and HS+GARCH-t have fewer violations than GARCH-t and VAE-monthly.
+2. GARCH-t and the VAEs (VAE-frozen, VAE-monthly, VAE-yearly) have more violations than expected.
+3. HS+VAE-monthly and HS+GARCH-t are alike: about as many violations, mostly on the same days.
+4. VAE-monthly does not have more violations than VAE-frozen.
+5. Historical simulation's 500-day window at the start of the holdout covers roughly 2023-2024,
+   a calm period, so HS is expected to give a lower VaR than in the test period, and the blends get
+   less help from HS. (Numbered 6 in the user's message; there was no point 5.)
+
+**Rule.** A pattern counts as confirmed if it goes in the same direction at the 95% level. At 99%
+the tests have low power (about 478 holdout days, so 4.8 expected violations; Kupiec passes for 2-9
+violations), so only clear deviations are interpreted there (e.g. a Kupiec rejection); 99% results
+are reported but do not confirm or reject a pattern. For every model, portfolio and level a 95%
+confidence interval for the violation rate is reported (exact binomial, Clopper-Pearson).
+
+**How each pattern is judged at 95%** (proposed by the assistant to make the rule measurable,
+written before the run; each judged per portfolio: confirmed = all 3 portfolios, partly = 1-2,
+not confirmed = 0):
+1. Both blends have fewer violations than both GARCH-t and VAE-monthly.
+2. GARCH-t, VAE-frozen, VAE-monthly and VAE-yearly each have more violations than expected (days x 0.05).
+3. Each blend's violation count lies inside the other blend's 95% confidence interval, and at least
+   2/3 of the smaller blend's violation days are shared (test period: 90-95% shared).
+4. VAE-monthly has at most as many violations as VAE-frozen.
+5. (a) HS's average 95% VaR is lower than in the test period (0.57% / 1.01% / 1.57% for 20/80,
+   50/50, 80/20); (b) the blends' advantage over their fast part is smaller than in the test
+   period, measured as (violations of the fast model - violations of the blend) / violations of
+   the fast model (test: HS+GARCH-t vs GARCH-t 0.23 / 0.25 / 0.40; HS+VAE-monthly vs VAE-monthly
+   0.19 / 0.25 / 0.28). Both (a) and (b) must hold for the portfolio to count.
+
+**Before the run (after the user's go-ahead):** the code for it (download up to the latest day,
+`--period holdout`, confidence intervals) is written and committed first; it is the only change
+after the freeze. Nothing is adjusted after the holdout run, and all results are reported.
 
 ---
 

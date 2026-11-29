@@ -1,0 +1,7 @@
+Check,20-80,50-50,80-20,Verdict
+1 blends < GARCH-t and VAE-monthly,True,False,True,partly
+2 GARCH-t and VAEs > expected,True,True,True,confirmed
+3 blends alike,True,True,True,confirmed
+4 VAE-monthly <= VAE-frozen,True,True,False,partly
+"5 HS lower, blends less help",False,True,True,partly
+6 VAE-monthly ES within 10% (99%),True,False,False,partly

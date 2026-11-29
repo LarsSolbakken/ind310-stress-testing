@@ -23,7 +23,7 @@ What applies now, after amendments 1-4 (history and reasons: "Phase 2 plan" and 
 6. **Holdout:** the 8 main-text models and the HS+GARCH-t control are run once on the holdout, after
    the user's go-ahead (amendments 4-5); nothing is tuned after the test or the holdout run. What it
    checks, and the rule for judging it (95% level; 99% only for clear deviations; Clopper-Pearson
-   intervals), is in "Holdout checks" below.
+   intervals), is in "Holdout checks" below. **Done: E19 (run once, 2026-11-29).**
 7. **Results are never overwritten or deleted;** every experiment has its own folder and an entry
    below.
 
@@ -60,7 +60,7 @@ clustering); ✓ = pass, ✗ = reject at the 5% level.
 | E16 | 2026-11-22 | Test run: 15 models (amendments 1-2) | test 2019-2024 | `7063020` | no main-text model passes Kupiec at 99% except HS (C ✗) and HS+VAE-monthly (C ✗ for 2 of 3) |
 | E17 | 2026-11-27 | Realism check on 2004-2018: VAE-monthly design, VAE-VIX, VAE-vol120 | train 2004-2018 | `be77580` | VAE-monthly design 6/6; **VAE-VIX 5/6 and VAE-vol120 5/6 (failed)**; VAE-VIX to the appendix (amendment 4) |
 | E18 | 2026-11-27 | Control HS+GARCH-t (w = 0.5), amendment 5 | test 2019-2024 | `727074e` | control does as well as HS+VAE-monthly or better: the blend's gain is not evidence for the VAE |
-| E19 | - | Holdout: 8 main-text models + HS+GARCH-t control | holdout 2025- | - | planned; checks pre-registered, waits for the go-ahead |
+| E19 | 2026-11-29 | Holdout: 8 main-text models + HS+GARCH-t control | holdout 2025-01-02 to 2026-11-27 | `c9d6daf` | checks 2 and 3 confirmed, 1, 4, 5, 6 partly; VAEs still too many 95% violations |
 
 ---
 
@@ -784,3 +784,88 @@ after the freeze. Nothing is adjusted after the holdout run, and all results are
   comes from combining a slow and a fast model, not from the VAE: replacing the VAE with GARCH-t
   gives the same or a better result. Caveat: the control was chosen after the test results were
   seen; the holdout run is the clean check.
+
+## E19 · Holdout run (final test) · 2026-11-29
+- **What:** the one holdout run: the 8 main-text models and the HS+GARCH-t control, same settings
+  as in the test run, judged with the pre-registered holdout checks (written before any holdout
+  data was downloaded; check 6 added the same day, also before).
+- **Commits:** freeze `dba36fe`; checks `3809539` and `e324e5f`; holdout code `c9d6daf` (only data
+  loading, reporting and the run script changed after the freeze; `var_models.py`, `vae.py` and
+  the model settings are unchanged, checked with `git diff dba36fe`).
+- **Outputs:** `results/E19_holdout/backtest/` (as E16, with new columns `Rate CI low/high`
+  (Clopper-Pearson) and `Avg ES when violated`), `results/E19_holdout/checks/` (`holdout_checks.csv`,
+  `holdout_check_details.csv`, `kupiec_rejections_99.csv`).
+- **Data:** first download of the holdout (`data/yf_close_holdout.csv`, from 2024-12-02, git-ignored);
+  2025-01-02 to 2026-11-27 = 478 days, so 4.8 violations expected at 99% and 23.9 at 95%. The
+  2004-2024 data and cache were not changed. Every forecast uses data up to the day before.
+- **Models:** VAE-frozen is the 2004-2018 model (`3665cf052ee4`); VAE-monthly (24 trainings) and
+  VAE-yearly (2) start with a training on data up to 2024-12-31 (`1caf6a9edec8`), so their
+  retraining dates are not continuous with the test run (there they last retrained 2024-12-16
+  and 2024-01-03). Blends equal w x HS + (1 - w) x fast part exactly. Clipped inputs: VAE-frozen 103,
+  VAE-yearly 38, VAE-monthly 15 forecasts. Run time 1.5 min.
+- **99% (expected 4.8; violations, K/C, 95% CI of the rate):**
+
+  | Model | 20/80 | 50/50 | 80/20 |
+  |---|---|---|---|
+  | Historical sim. | 4 (K ✓, C ✗) [0.2-2.1%] | 7 (K ✓, C ✓) [0.6-3.0%] | 8 (K ✓, C ✓) [0.7-3.3%] |
+  | Normal | 9 (K ✓, C ✓) [0.9-3.5%] | 9 (K ✓, C ✓) [0.9-3.5%] | 9 (K ✓, C ✓) [0.9-3.5%] |
+  | GARCH-normal | 7 (K ✓, C ✓) [0.6-3.0%] | 8 (K ✓, C ✓) [0.7-3.3%] | 10 (K ✗, C ✓) [1.0-3.8%] |
+  | GARCH-t | 6 (K ✓, C ✓) [0.5-2.7%] | 7 (K ✓, C ✓) [0.6-3.0%] | 9 (K ✓, C ✓) [0.9-3.5%] |
+  | VAE-frozen | 9 (K ✓, C ✓) [0.9-3.5%] | 10 (K ✗, C ✓) [1.0-3.8%] | 8 (K ✓, C ✓) [0.7-3.3%] |
+  | VAE-monthly | 6 (K ✓, C ✓) [0.5-2.7%] | 8 (K ✓, C ✓) [0.7-3.3%] | 7 (K ✓, C ✓) [0.6-3.0%] |
+  | VAE-yearly | 8 (K ✓, C ✓) [0.7-3.3%] | 7 (K ✓, C ✓) [0.6-3.0%] | 7 (K ✓, C ✓) [0.6-3.0%] |
+  | HS+VAE-monthly | 4 (K ✓, C ✓) [0.2-2.1%] | 7 (K ✓, C ✓) [0.6-3.0%] | 7 (K ✓, C ✓) [0.6-3.0%] |
+  | HS+GARCH-t (control) | 5 (K ✓, C ✗) [0.3-2.4%] | 6 (K ✓, C ✓) [0.5-2.7%] | 8 (K ✓, C ✓) [0.7-3.3%] |
+
+- **95% (expected 23.9):**
+
+  | Model | 20/80 | 50/50 | 80/20 |
+  |---|---|---|---|
+  | Historical sim. | 23 (K ✓, C ✓) [3.1-7.1%] | 29 (K ✓, C ✗) [4.1-8.6%] | 29 (K ✓, C ✓) [4.1-8.6%] |
+  | Normal | 23 (K ✓, C ✓) [3.1-7.1%] | 27 (K ✓, C ✓) [3.8-8.1%] | 30 (K ✓, C ✓) [4.3-8.8%] |
+  | GARCH-normal | 22 (K ✓, C ✓) [2.9-6.9%] | 24 (K ✓, C ✓) [3.2-7.4%] | 32 (K ✓, C ✓) [4.6-9.3%] |
+  | GARCH-t | 26 (K ✓, C ✓) [3.6-7.9%] | 24 (K ✓, C ✓) [3.2-7.4%] | 35 (K ✗, C ✓) [5.2-10.0%] |
+  | VAE-frozen | 47 (K ✗, C ✓) [7.3-12.9%] | 35 (K ✗, C ✓) [5.2-10.0%] | 35 (K ✗, C ✓) [5.2-10.0%] |
+  | VAE-monthly | 39 (K ✗, C ✓) [5.9-11.0%] | 35 (K ✗, C ✓) [5.2-10.0%] | 36 (K ✗, C ✓) [5.3-10.3%] |
+  | VAE-yearly | 38 (K ✗, C ✓) [5.7-10.7%] | 36 (K ✗, C ✓) [5.3-10.3%] | 39 (K ✗, C ✓) [5.9-11.0%] |
+  | HS+VAE-monthly | 24 (K ✓, C ✓) [3.2-7.4%] | 31 (K ✓, C ✓) [4.4-9.1%] | 30 (K ✓, C ✓) [4.3-8.8%] |
+  | HS+GARCH-t (control) | 24 (K ✓, C ✓) [3.2-7.4%] | 27 (K ✓, C ✓) [3.8-8.1%] | 29 (K ✓, C ✓) [4.1-8.6%] |
+
+- **ES on the violation days vs average loss on those days (percent, 99%):** historical sim.
+  1.09/1.12, 1.82/1.91, 2.87/3.00; Normal 0.92/0.97, 1.36/1.80, 1.99/2.89; GARCH-normal 0.80/0.89,
+  1.27/1.70, 1.89/2.53; GARCH-t 0.94/0.94, 1.49/1.80, 2.16/2.59; VAE-frozen 0.89/0.82, 1.52/1.62,
+  2.42/2.78; VAE-monthly 0.83/0.78, 1.44/1.65, 2.53/2.97; VAE-yearly 0.95/0.83, 1.46/1.72, 2.27/2.76;
+  HS+VAE-monthly 1.11/0.97, 1.86/1.88, 2.78/2.97; HS+GARCH-t 1.13/1.08, 1.66/1.85, 2.62/2.85
+  (20/80, 50/50, 80/20). 95% values in `var_backtest_<portfolio>.csv`.
+- **Kupiec + Christoffersen LR, sum of 6 (not comparable with the test-period sums: 478 vs 1,510
+  days):** HS+VAE-monthly 12.1, HS+GARCH-t 17.3, GARCH-normal 20.5, Normal 21.1, historical sim.
+  22.2, GARCH-t 22.2, VAE-monthly 33.0, VAE-yearly 38.3, VAE-frozen 45.1.
+- **Timing:** most 99% violations fell in April 2025 (50/50: 2-4 per model in 2025 Q2).
+- **Pre-registered checks (95% level; check 6 at 99%):**
+
+  | Check | 20/80 | 50/50 | 80/20 | Verdict |
+  |---|---|---|---|---|
+  | 1 Blends have fewer violations than GARCH-t and VAE-monthly | ✓ | ✗ (HS+VAE-monthly 31 > GARCH-t 24) | ✓ | **partly** |
+  | 2 GARCH-t and the VAEs have more violations than expected | ✓ | ✓ | ✓ | **confirmed** |
+  | 3 The two blends are alike (counts inside each other's CI, shared days >= 2/3) | ✓ (92%) | ✓ (100%) | ✓ (93%) | **confirmed** |
+  | 4 VAE-monthly has at most as many violations as VAE-frozen | ✓ (39 vs 47) | ✓ (35 vs 35) | ✗ (36 vs 35) | **partly** |
+  | 5 HS lower than in the test period, blends get less help | ✗ (HS lower, but HS+VAE-monthly's advantage grew: 0.38 vs 0.19) | ✓ | ✓ | **partly** |
+  | 6 VAE-monthly ES within 10% of the loss on 99% violation days | ✓ (6%) | ✗ (13%) | ✗ (15%) | **partly** |
+
+  Check 2 counts by direction: GARCH-t's 95% counts (26, 24, 35 vs 23.9 expected) are above
+  expected but pass Kupiec in two portfolios; the VAEs are clearly above (Kupiec ✗ everywhere).
+  Check 5 details: HS's average 95% VaR 0.53% / 0.78% / 1.23% (test 0.57% / 1.01% / 1.57%);
+  advantage of HS+GARCH-t over GARCH-t 0.08 / -0.13 / 0.17 (test 0.23 / 0.25 / 0.40), of
+  HS+VAE-monthly over VAE-monthly 0.38 / 0.11 / 0.17 (test 0.19 / 0.25 / 0.28). Check 6: average
+  ES vs loss on VAE-monthly's 99% violation days 0.83% vs 0.78%, 1.44% vs 1.65%, 2.53% vs 2.97%
+  (6, 8 and 7 days): ES too low for 50/50 and 80/20.
+- **99%, clear deviations only:** Kupiec rejects VAE-frozen for 50/50 (10 violations) and
+  GARCH-normal for 80/20 (10); everything else at 99% is within the 2-9 range.
+- **Conclusion:** the test-period finding that holds most clearly is that the VAEs give too many
+  95% violations (all three, all portfolios, Kupiec ✗), while their violations do not cluster. The
+  two blends are again alike (92-100% shared violation days), so the holdout repeats the E18
+  conclusion: the blend's result does not depend on the VAE. Unlike the test period, GARCH-t is
+  close to correct at 95% in two portfolios, so the blends are not clearly better than GARCH-t
+  there (check 1 partly). VAE-monthly's ES on violation days is close for 20/80 but too low for the
+  stock-heavy portfolios. With 478 days the 99% results are weak evidence either way. No result
+  was changed after the run.

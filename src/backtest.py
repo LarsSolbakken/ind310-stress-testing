@@ -2,7 +2,7 @@
 import numpy as np
 import pandas as pd
 from scipy.special import xlogy
-from scipy.stats import chi2
+from scipy.stats import beta, chi2
 
 from src.portfolio import portfolio_returns
 
@@ -60,6 +60,13 @@ def christoffersen_test(violations):
     return lr, chi2.sf(lr, 1)
 
 
+def rate_interval(x, n, level=0.95):
+    """Exact (Clopper-Pearson) confidence interval for a violation rate with x violations in n days."""
+    lo = beta.ppf((1 - level) / 2, x, n - x + 1) if x > 0 else 0.0
+    hi = beta.ppf(1 - (1 - level) / 2, x + 1, n - x) if x < n else 1.0
+    return lo, hi
+
+
 def summary_table(results, alphas, test_level=0.05):
     """results: dict model name -> run_backtest output. One row per (level, model)."""
     rows = []
@@ -70,10 +77,13 @@ def summary_table(results, alphas, test_level=0.05):
             n, x = len(v), int(v.sum())
             lr_uc, p_uc = kupiec_test(v, a)
             lr_ind, p_ind = christoffersen_test(v)
+            ci_low, ci_high = rate_interval(x, n)
             rows.append({
                 "Level": f"{L}%", "Model": name, "Days": n,
                 "Expected": n * a, "Violations": x, "Rate": x / n,
+                "Rate CI low": ci_low, "Rate CI high": ci_high,  # 95% Clopper-Pearson
                 "Avg VaR": df[f"var_{L}"].mean(), "Avg ES": df[f"es_{L}"].mean(),
+                "Avg ES when violated": df.loc[v, f"es_{L}"].mean() if x else np.nan,
                 "Avg loss when violated": -df.loc[v, "ret"].mean() if x else np.nan,
                 "Kupiec LR": lr_uc, "Kupiec p": p_uc,
                 "Kupiec": "reject" if p_uc < test_level else "pass",

@@ -15,6 +15,7 @@ import yfinance as yf
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data"
 YF_CACHE = DATA_DIR / "yf_close.csv"  # one column per Yahoo ticker (yf_prices.csv is the old ^GSPC cache)
+HOLDOUT_CACHE = DATA_DIR / "yf_close_holdout.csv"  # the holdout download, kept apart from the 2004-2024 data
 
 YF_TICKERS = {"SP500": "^SP500TR", "BONDS": "AGG"}  # name -> Yahoo ticker
 VIX_TICKER = "^VIX"
@@ -94,6 +95,27 @@ def compute_returns(prices):
 def split_train_test(returns, split_date=SPLIT_DATE):
     """Train = up to split_date, test = after. Fit models on train only."""
     return returns.loc[:split_date], returns.loc[split_date:].iloc[1:]
+
+
+def load_holdout(refresh=False):
+    """Simple returns of the assets in the final holdout, HOLDOUT_START up to the latest complete day.
+
+    Used once, for the final holdout run (RESULTS.md). Downloaded separately (from December 2024, so
+    the first holdout return has the previous close from the same download); the 2004-2024 data and
+    its cache are not changed, so every model sees exactly the same history as before. The download
+    is cached, so a rerun uses the same days.
+    """
+    tickers = list(YF_TICKERS.values())
+    if HOLDOUT_CACHE.exists() and not refresh:
+        close = pd.read_csv(HOLDOUT_CACHE, index_col=0, parse_dates=True)
+    else:
+        raw = yf.download(tickers, start="2024-12-01", auto_adjust=True, progress=False)
+        close = raw["Close"][tickers]
+        close = close[close.index < pd.Timestamp.today().normalize()]  # no partial bar for today
+        DATA_DIR.mkdir(exist_ok=True)
+        close.to_csv(HOLDOUT_CACHE)
+    prices = close[tickers].rename(columns={v: k for k, v in YF_TICKERS.items()})
+    return compute_returns(prices).loc[HOLDOUT_START:]
 
 
 def load_data(refresh=False):

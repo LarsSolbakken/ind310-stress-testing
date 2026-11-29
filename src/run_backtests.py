@@ -5,6 +5,7 @@
 --period validation : forecasts for 2016-2018; only data up to 2018-12-31 is passed in, so the test
                       period cannot be used by accident. The rolling VAEs start from data up to 2015.
 --period test       : forecasts for 2019-2024 (run only after the choices are written in RESULTS.md).
+--period holdout    : forecasts from 2025-01-01 to the latest day (the one final run, RESULTS.md).
 --models            : a model set from MODEL_SETS.
 Results go to a new folder results/<experiment>/; the script stops if that folder already exists,
 because results are never overwritten. Log every run in RESULTS.md.
@@ -14,10 +15,10 @@ import argparse
 import pandas as pd
 
 from src.backtest import level, plot_backtest, run_backtest, summary_table
-from src.data import VAL_START, load_data
+from src.data import VAL_START, load_data, load_holdout
 from src.experiment import experiment_dir
 from src.portfolio import make_weights
-from src.vae import VARIANTS, RollingVAEVaR
+from src.vae import VARIANTS, RollingVAEVaR, VAEVaR, fit_generator
 from src.var_models import BlendVaR, GarchVaR, HistoricalSimulation, NormalVaR
 
 PORTFOLIOS = {
@@ -48,6 +49,13 @@ def blend(name, w=0.5):
     return BlendVaR(HistoricalSimulation(window=500), vae(name), w, label)
 
 
+def frozen_vae():
+    """VAE-frozen: trained once on 2004-2018 (the model the test period started with), never updated."""
+    model = VAEVaR(path=None, name="VAE-frozen")
+    model.generator = fit_generator(load_data()[0])
+    return model
+
+
 # Each entry makes fresh instances (GARCH and the rolling VAEs keep state between days).
 # Each phase 2 set also contains what the new variant is compared with (rows that must equal E6).
 # (E4/E5 also had VAE-frozen and VAE-yearly; they are reproducible from commit 02ab62a.)
@@ -76,6 +84,15 @@ MODEL_SETS = {
         GarchVaR(dist="t", window=1000, refit_every=20),
         BlendVaR(HistoricalSimulation(window=500), GarchVaR(dist="t", window=1000, refit_every=20), 0.5, "HS+GARCH-t"),
     ],
+    # The one holdout run: the 8 main-text models and the control (RESULTS.md, amendments 4-5), with the
+    # same settings as in the test run. VAE-monthly and VAE-yearly start with a training on all data up
+    # to the day before the first holdout forecast and then retrain every 20 / 252 forecasts.
+    "holdout": lambda: [
+        *baselines(),
+        frozen_vae(), vae("VAE-monthly"), RollingVAEVaR(refit_every=252, name="VAE-yearly"),
+        blend("VAE-monthly"),
+        BlendVaR(HistoricalSimulation(window=500), GarchVaR(dist="t", window=1000, refit_every=20), 0.5, "HS+GARCH-t"),
+    ],
 }
 
 
@@ -84,6 +101,8 @@ def print_table(table):
                   "Kupiec p", "Kupiec", "Christoffersen p", "Christoffersen"]].copy()
     for col in ["Rate", "Avg VaR", "Avg ES", "Avg loss when violated"]:
         show[col] = show[col].map("{:.2%}".format)
+    if "Rate CI low" in table:
+        show.insert(3, "Rate 95% CI", [f"{lo:.2%}-{hi:.2%}" for lo, hi in zip(table["Rate CI low"], table["Rate CI high"])])
     for col in ["Kupiec p", "Christoffersen p"]:
         show[col] = show[col].map("{:.3f}".format)
     show["Expected"] = show["Expected"].map("{:.1f}".format)
@@ -122,7 +141,7 @@ def save_vae_logs(out, models):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--experiment", required=True, help="name of the new results folder, e.g. E6_name")
-    parser.add_argument("--period", required=True, choices=["validation", "test"])
+    parser.add_argument("--period", required=True, choices=["validation", "test", "holdout"])
     parser.add_argument("--models", required=True, choices=list(MODEL_SETS))
     parser.add_argument("--portfolio", default="50-50", choices=[*PORTFOLIOS, "all"])
     args = parser.parse_args()
@@ -131,8 +150,11 @@ def main():
     train, test = load_data()
     if args.period == "validation":
         asset_returns, start = train, train.index[train.index.searchsorted(pd.Timestamp(VAL_START))]
-    else:
+    elif args.period == "test":
         asset_returns, start = pd.concat([train, test]), test.index[0]
+    else:
+        holdout = load_holdout()
+        asset_returns, start = pd.concat([train, test, holdout]), holdout.index[0]
     period_text = f"{args.period} {start.date()} to {asset_returns.index[-1].date()}"
     names = list(PORTFOLIOS) if args.portfolio == "all" else [args.portfolio]
     runs = {}

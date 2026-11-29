@@ -240,6 +240,15 @@ not confirmed = 0):
    period, measured as (violations of the fast model - violations of the blend) / violations of
    the fast model (test: HS+GARCH-t vs GARCH-t 0.23 / 0.25 / 0.40; HS+VAE-monthly vs VAE-monthly
    0.19 / 0.25 / 0.28). Both (a) and (b) must hold for the portfolio to count.
+6. **New criterion, added 2026-11-29 (after the checks above, still before any holdout data):**
+   on the 99% violation days, VAE-monthly's ES is close to the realised average loss: |average ES
+   on the violation days - average loss on the violation days| / average loss on the violation
+   days <= 10%. The ES is averaged over the violation days only, not over all days (the "Avg ES"
+   column of the backtest tables averages over all days and is not used for this). Judged per
+   portfolio with the same rule as the others (all 3 = confirmed, 1-2 = partly, 0 = not
+   confirmed); a portfolio where VAE-monthly has no 99% violation cannot be judged and counts as
+   not holding. This is not a pattern from the test period but a new criterion, and it rests on
+   few days (about 2-9 violations per portfolio).
 
 **Before the run (after the user's go-ahead):** the code for it (download up to the latest day,
 `--period holdout`, confidence intervals) is written and committed first; it is the only change

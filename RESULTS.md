@@ -879,3 +879,12 @@ after the freeze. Nothing is adjusted after the holdout run, and all results are
   error and produced nothing). **Output:** `results/R1_report_figures/var_backtest_test_50-50_99.png`.
 - **Check:** the five sources have identical realised returns; violations in the figure equal the
   tables: 20, 29, 24, 17, 14 (expected 15.1).
+
+## R2 · Report figure with its own colour for HS+GARCH-t · 2026-11-29
+- **What:** R1's figure again, but HS+GARCH-t now has a fixed colour of its own (aqua `#1baf7a`)
+  instead of the shared blend red, so it is distinct from HS+VAE-monthly. All 8 palette colours
+  were already used by a model, so HS+GARCH-t shares aqua with GARCH-normal, which is not in this
+  figure. R1 is kept as it was.
+- **Commit:** `3cfa854` (`MODEL_COLORS` in `src/backtest.py`, figure list in `src/report_figures.py`).
+- **Output:** `results/R2_report_figures/var_backtest_test_50-50_99_v2.png`. Violations as in R1:
+  20, 29, 24, 17, 14 (expected 15.1).

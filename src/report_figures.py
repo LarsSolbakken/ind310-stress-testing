@@ -41,11 +41,12 @@ def main():
 
     figures = {file: (load(f["models"], f["portfolio"], f["alpha"]), f) for file, f in FIGURES.items()}
     out.mkdir(parents=True)
+    weights = {"20-80": "20% SP500, 80% BONDS", "50-50": "50% SP500, 50% BONDS", "80-20": "80% SP500, 20% BONDS"}
     for file, (results, f) in figures.items():
-        weights = {"20-80": "20% SP500, 80% BONDS", "50-50": "50% SP500, 50% BONDS", "80-20": "80% SP500, 20% BONDS"}
+        L = level(f["alpha"])
         plot_backtest(results, f["alpha"], out / file,
-                      title=f"1-day VaR {level(f['alpha'])}% backtest, {f['period']}, {weights[f['portfolio']]}")
-        print(f"{file}: " + ", ".join(f"{m} {int(df[f'viol_{level(f['alpha'])}'].sum())}" for m, df in results.items()))
+                      title=f"1-day VaR {L}% backtest, {f['period']}, {weights[f['portfolio']]}")
+        print(f"{file}: " + ", ".join(f"{m} {int(df[f'viol_{L}'].sum())}" for m, df in results.items()))
     print(f"Saved in {out}")
 
 

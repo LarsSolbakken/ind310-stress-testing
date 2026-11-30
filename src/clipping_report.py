@@ -12,6 +12,7 @@ recount is identical instead of writing them again.
 """
 import argparse
 
+import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -23,7 +24,7 @@ from src.vae import CORR_HORIZONS, VOL_HORIZONS, WINDOW, condition_features, mak
 SOURCE = RESULTS_DIR / "E16_test" / "backtest"
 MODEL = "VAE-monthly"
 REFIT_EVERY = 20
-FIGURE = "clipping_vae_monthly_test_v2.png"  # v1 (labels on top of the dashed lines) is kept as it was
+FIGURE = "clipping_vae_monthly_test_v3.png"  # v1 (labels on the dashed lines) and v2 (no 2019 label) are kept
 INK, MUTED, GRID, SURFACE, REAL = "#0b0b0b", "#52514e", "#e3e2de", "#fcfcfb", "#52514e"
 CLIPPED = "#008300"  # VAE-monthly's colour: the marked days are VAE-monthly forecasts with clipped inputs
 
@@ -122,7 +123,9 @@ def main():
         marked = series[series.index.isin(days.loc[days["feature"] == name, "forecast_day"])]
         ax.set_facecolor(SURFACE)
         ax.plot(series.index, series, color=REAL, lw=1)
-        ax.set_xlim(series.index[0], series.index[-1])
+        ax.set_xlim(pd.Timestamp(f"{series.index[0].year}-01-01"), series.index[-1])  # so the first year is labelled
+        ax.xaxis.set_major_locator(mdates.YearLocator())
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
         for value, label in ((hi, "max 2004-2018"), (lo, "min 2004-2018")):
             ax.axhline(value, color=MUTED, lw=1, ls="--")
             ax.text(1.01, value, label, transform=ax.get_yaxis_transform(), color=MUTED, fontsize=8,

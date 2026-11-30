@@ -1,0 +1,13 @@
+feature,days clipped,below min,above max,periods (forecast days)
+5-day volatility SP500,5,0,5,2020-03-16 to 2020-03-20 (5 days)
+5-day volatility BONDS,0,0,0,
+20-day volatility SP500,15,0,15,2020-03-19 to 2020-04-08 (15 days)
+20-day volatility BONDS,0,0,0,
+60-day volatility SP500,0,0,0,
+60-day volatility BONDS,0,0,0,
+last-day return SP500,2,2,0,2020-03-13 (1 day); 2020-03-17 (1 day)
+last-day return BONDS,0,0,0,
+20-day return SP500,4,4,0,2020-03-17 (1 day); 2020-03-19 (1 day); 2020-03-23 to 2020-03-24 (2 days)
+20-day return BONDS,0,0,0,
+20-day correlation,8,0,8,2021-06-01 to 2021-06-10 (8 days)
+60-day correlation,25,0,25,2022-10-04 to 2022-10-21 (14 days); 2022-10-26 (1 day); 2022-11-11 to 2022-11-18 (6 days); 2022-12-01 (1 day); 2022-12-05 to 2022-12-07 (3 days)

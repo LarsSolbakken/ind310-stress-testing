@@ -888,3 +888,36 @@ after the freeze. Nothing is adjusted after the holdout run, and all results are
 - **Commit:** `3cfa854` (`MODEL_COLORS` in `src/backtest.py`, figure list in `src/report_figures.py`).
 - **Output:** `results/R2_report_figures/var_backtest_test_50-50_99_v2.png`. Violations as in R1:
   20, 29, 24, 17, 14 (expected 15.1).
+
+## R3 · Clipping of VAE-monthly's inputs in the test run (E16), with a report figure · 2026-11-30
+- **What:** per condition feature, on how many test-period forecasts VAE-monthly clipped it, and
+  when. No model was trained or run: each retraining's clipping range is the min and max of the
+  features over its training data (standardized with that data, as in `fit_generator`), recomputed
+  from the data and E16's retraining dates. The recount finds exactly E16's 52 clipped forecasts.
+- **Commits:** `fea0ae7` (`src/clipping_report.py`), `ba33c14` (v2 of the figure).
+- **Outputs (new files in `results/R1_report_figures/`, nothing overwritten):**
+  `clipping_vae_monthly_test_counts.csv`, `clipping_vae_monthly_test_days.csv` (one row per
+  forecast day and clipped feature), `clipping_vae_monthly_test.png` (v1: the min/max labels sit on
+  the dashed lines; kept as produced) and `clipping_vae_monthly_test_v2.png` (labels beside the
+  plot; the v2 run checked that the count tables were identical instead of rewriting them).
+- **Days clipped per feature (of 1,510 forecasts; forecast days):**
+
+  | Feature | Days | Side | Periods |
+  |---|---|---|---|
+  | 60-day correlation | 25 | above max | 2022-10-04 to 10-21 (14), 10-26 (1), 11-11 to 11-18 (6), 12-01 (1), 12-05 to 12-07 (3) |
+  | 20-day volatility SP500 | 15 | above max | 2020-03-19 to 2020-04-08 |
+  | 20-day correlation | 8 | above max | 2021-06-01 to 2021-06-10 |
+  | 5-day volatility SP500 | 5 | above max | 2020-03-16 to 2020-03-20 |
+  | 20-day return SP500 | 4 | below min | 2020-03-17, 03-19, 03-23 to 03-24 |
+  | last-day return SP500 | 2 | below min | 2020-03-13, 2020-03-17 |
+  | the other 6 (all bond features, 60-day volatility SP500) | 0 | | |
+
+  Together 59 feature-days on 52 forecasts (in March 2020 several features were clipped on the same day).
+- **Figure (v2):** the two features clipped most often (60-day stock-bond correlation, 20-day S&P
+  volatility) through 2019-2024 in natural units (2004-2018 standardization), dashed lines at
+  their 2004-2018 min and max, VAE-monthly's clipped forecasts marked. In 2023-2024 the 60-day
+  correlation reaches the 2004-2018 maximum again without being clipped, because the monthly
+  retrainings had by then taken the 2022 values into their training range.
+- **Reading:** clipping happened in two episodes: the March-April 2020 crash (S&P volatility and
+  returns beyond 2008) and the 2021-2022 shift to positive stock-bond correlation. Bond inputs were
+  never clipped.

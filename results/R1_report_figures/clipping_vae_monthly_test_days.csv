@@ -1,0 +1,60 @@
+forecast_day,data_up_to,feature,side
+2020-03-13,2020-03-12,last-day return SP500,below min
+2020-03-16,2020-03-13,5-day volatility SP500,above max
+2020-03-17,2020-03-16,5-day volatility SP500,above max
+2020-03-17,2020-03-16,last-day return SP500,below min
+2020-03-17,2020-03-16,20-day return SP500,below min
+2020-03-18,2020-03-17,5-day volatility SP500,above max
+2020-03-19,2020-03-18,5-day volatility SP500,above max
+2020-03-19,2020-03-18,20-day volatility SP500,above max
+2020-03-19,2020-03-18,20-day return SP500,below min
+2020-03-20,2020-03-19,5-day volatility SP500,above max
+2020-03-20,2020-03-19,20-day volatility SP500,above max
+2020-03-23,2020-03-20,20-day volatility SP500,above max
+2020-03-23,2020-03-20,20-day return SP500,below min
+2020-03-24,2020-03-23,20-day volatility SP500,above max
+2020-03-24,2020-03-23,20-day return SP500,below min
+2020-03-25,2020-03-24,20-day volatility SP500,above max
+2020-03-26,2020-03-25,20-day volatility SP500,above max
+2020-03-27,2020-03-26,20-day volatility SP500,above max
+2020-03-30,2020-03-27,20-day volatility SP500,above max
+2020-03-31,2020-03-30,20-day volatility SP500,above max
+2020-04-01,2020-03-31,20-day volatility SP500,above max
+2020-04-02,2020-04-01,20-day volatility SP500,above max
+2020-04-03,2020-04-02,20-day volatility SP500,above max
+2020-04-06,2020-04-03,20-day volatility SP500,above max
+2020-04-07,2020-04-06,20-day volatility SP500,above max
+2020-04-08,2020-04-07,20-day volatility SP500,above max
+2021-06-01,2021-05-28,20-day correlation,above max
+2021-06-02,2021-06-01,20-day correlation,above max
+2021-06-03,2021-06-02,20-day correlation,above max
+2021-06-04,2021-06-03,20-day correlation,above max
+2021-06-07,2021-06-04,20-day correlation,above max
+2021-06-08,2021-06-07,20-day correlation,above max
+2021-06-09,2021-06-08,20-day correlation,above max
+2021-06-10,2021-06-09,20-day correlation,above max
+2022-10-04,2022-10-03,60-day correlation,above max
+2022-10-05,2022-10-04,60-day correlation,above max
+2022-10-06,2022-10-05,60-day correlation,above max
+2022-10-07,2022-10-06,60-day correlation,above max
+2022-10-10,2022-10-07,60-day correlation,above max
+2022-10-11,2022-10-10,60-day correlation,above max
+2022-10-12,2022-10-11,60-day correlation,above max
+2022-10-13,2022-10-12,60-day correlation,above max
+2022-10-14,2022-10-13,60-day correlation,above max
+2022-10-17,2022-10-14,60-day correlation,above max
+2022-10-18,2022-10-17,60-day correlation,above max
+2022-10-19,2022-10-18,60-day correlation,above max
+2022-10-20,2022-10-19,60-day correlation,above max
+2022-10-21,2022-10-20,60-day correlation,above max
+2022-10-26,2022-10-25,60-day correlation,above max
+2022-11-11,2022-11-10,60-day correlation,above max
+2022-11-14,2022-11-11,60-day correlation,above max
+2022-11-15,2022-11-14,60-day correlation,above max
+2022-11-16,2022-11-15,60-day correlation,above max
+2022-11-17,2022-11-16,60-day correlation,above max
+2022-11-18,2022-11-17,60-day correlation,above max
+2022-12-01,2022-11-30,60-day correlation,above max
+2022-12-05,2022-12-02,60-day correlation,above max
+2022-12-06,2022-12-05,60-day correlation,above max
+2022-12-07,2022-12-06,60-day correlation,above max

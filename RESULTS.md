@@ -899,7 +899,9 @@ after the freeze. Nothing is adjusted after the holdout run, and all results are
   `clipping_vae_monthly_test_counts.csv`, `clipping_vae_monthly_test_days.csv` (one row per
   forecast day and clipped feature), `clipping_vae_monthly_test.png` (v1: the min/max labels sit on
   the dashed lines; kept as produced) and `clipping_vae_monthly_test_v2.png` (labels beside the
-  plot; the v2 run checked that the count tables were identical instead of rewriting them).
+  plot; the v2 run checked that the count tables were identical instead of rewriting them) and
+  `clipping_vae_monthly_test_v3.png` (as v2, with the year 2019 labelled on the x axis; commit
+  `47313e9`; the count tables were again checked identical). v3 is the version for the report.
 - **Days clipped per feature (of 1,510 forecasts; forecast days):**
 
   | Feature | Days | Side | Periods |

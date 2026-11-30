@@ -7,7 +7,8 @@ No model is trained or run. The clipping range of each retraining is the min and
 features over its training data, standardized with that data's mean and std (as in fit_generator), so
 it is recomputed here from the data and the retraining dates in E16's vae_fits.csv. The days found are
 checked against E16's vae_clipped_days.csv. New files go into results/<out>/; existing files are never
-overwritten.
+overwritten: the script stops if the figure exists, and if the count tables exist it checks that the
+recount is identical instead of writing them again.
 """
 import argparse
 
@@ -22,7 +23,7 @@ from src.vae import CORR_HORIZONS, VOL_HORIZONS, WINDOW, condition_features, mak
 SOURCE = RESULTS_DIR / "E16_test" / "backtest"
 MODEL = "VAE-monthly"
 REFIT_EVERY = 20
-FIGURE = "clipping_vae_monthly_test.png"
+FIGURE = "clipping_vae_monthly_test_v2.png"  # v1 (labels on top of the dashed lines) is kept as it was
 INK, MUTED, GRID, SURFACE, REAL = "#0b0b0b", "#52514e", "#e3e2de", "#fcfcfb", "#52514e"
 CLIPPED = "#008300"  # VAE-monthly's colour: the marked days are VAE-monthly forecasts with clipped inputs
 
@@ -62,8 +63,8 @@ def main():
     parser.add_argument("--out", required=True, help="results folder for the new files, e.g. R1_report_figures")
     out = RESULTS_DIR / parser.parse_args().out
     files = [out / FIGURE, out / "clipping_vae_monthly_test_counts.csv", out / "clipping_vae_monthly_test_days.csv"]
-    if any(f.exists() for f in files):
-        raise SystemExit(f"One of {[f.name for f in files]} already exists in {out}; results are never overwritten.")
+    if files[0].exists():
+        raise SystemExit(f"{files[0]} already exists; results are never overwritten.")
 
     train, test = load_data()
     r = pd.concat([train, test])
@@ -121,9 +122,11 @@ def main():
         marked = series[series.index.isin(days.loc[days["feature"] == name, "forecast_day"])]
         ax.set_facecolor(SURFACE)
         ax.plot(series.index, series, color=REAL, lw=1)
+        ax.set_xlim(series.index[0], series.index[-1])
         for value, label in ((hi, "max 2004-2018"), (lo, "min 2004-2018")):
             ax.axhline(value, color=MUTED, lw=1, ls="--")
-            ax.text(series.index[-1], value, f" {label}", color=MUTED, fontsize=8, va="center", ha="left")
+            ax.text(1.01, value, label, transform=ax.get_yaxis_transform(), color=MUTED, fontsize=8,
+                    va="center", ha="left", clip_on=False)  # right of the plot, not on the line
         ax.plot(marked.index, marked, "o", color=CLIPPED, ms=4, mec=SURFACE, mew=0.8)
         ax.grid(axis="y", color=GRID, lw=0.8)
         ax.set_axisbelow(True)
@@ -139,17 +142,22 @@ def main():
                  "Dots: forecasts where VAE-monthly clipped this input.",
                  x=0.01, y=1 - 0.08 / fig.get_figheight(), ha="left", va="top", color=INK, fontsize=10)
     fig.tight_layout()
-    fig.subplots_adjust(right=0.88)  # room for the min/max labels
+    fig.subplots_adjust(right=0.87)  # room for the min/max labels
 
     out.mkdir(parents=True, exist_ok=True)
     fig.savefig(out / FIGURE, dpi=150)
     plt.close(fig)
-    counts.to_csv(files[1], index=False)
-    days.to_csv(files[2], index=False)
+    for table, path in ((counts, files[1]), (days, files[2])):
+        if path.exists():  # written by an earlier run: the recount must be identical
+            if not path.read_text() == table.to_csv(index=False):
+                raise ValueError(f"{path.name} exists and differs from this recount")
+            print(f"{path.name} exists and is identical to this recount (not rewritten)")
+        else:
+            table.to_csv(path, index=False)
     with pd.option_context("display.width", 250, "display.max_colwidth", 200):
         print(counts.to_string(index=False))
     print(f"\n{len(found)} clipped forecasts (matches E16: {len(logged)}); figure: {top}")
-    print(f"Saved {', '.join(f.name for f in files)} in {out}")
+    print(f"Saved {FIGURE} in {out}")
 
 
 if __name__ == "__main__":
